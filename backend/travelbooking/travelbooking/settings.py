@@ -51,6 +51,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -59,6 +60,8 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
+CORS_ALLOW_ALL_ORIGINS = True
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
@@ -156,5 +159,5 @@ MAILERS = {
     },
 }
 
-CLIENT_ID=''
-CLIENT_SECRET=''
+CLIENT_ID='Wuc6fmqOxL7011zlzmIY5qXmxqJuUvz3mNydP8bz'
+CLIENT_SECRET='eZP4SqG1hKcpGDzSnMiFkqJRL33Ho6RVqrrmVZRfB0ENdl1EVWB8OfGb5clP5NVjLN5r0pqc4qlRgRTjt6DTMVdg6luoOLM233udOvbMK5IdgUdUdjOqWw0jY0GAVkfJ'
