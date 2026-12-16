@@ -43,6 +43,7 @@ class Service(BaseModel):
     departure_time = models.DateTimeField(null=True, blank=True)
     total_quantity = models.PositiveIntegerField()
     available_quantity = models.PositiveIntegerField()
+
     provider = models.ForeignKey(User, on_delete=models.PROTECT)
     category = models.ForeignKey(Category, on_delete=models.PROTECT)
 
@@ -53,7 +54,7 @@ class Booking(BaseModel):
     class Status(models.TextChoices):
         PENDING = 'PENDING', 'Chờ thanh toán'
         CONFIRMED = 'CONFIRMED', 'Đặt thành công'
-        COMPLETED = 'COMPLETED', 'Hoàn thành'
+        COMPLETED = 'COMPLETED', 'Hoàn thành' # nhà cung cấp thao tác thủ công
         CANCELLED = 'CANCELLED', 'Đã hủy'
     customer = models.ForeignKey(User, on_delete=models.PROTECT)
     service = models.ForeignKey(Service, on_delete=models.PROTECT)
