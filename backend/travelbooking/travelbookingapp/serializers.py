@@ -2,7 +2,7 @@ from oauth2_provider.views import TokenView
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 
-from travelbookingapp.models import User, Category, Service
+from travelbookingapp.models import User, Category, Service, Booking
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -61,11 +61,31 @@ class ServiceSerializer(serializers.ModelSerializer):
     avg_rating = serializers.FloatField(read_only=True,allow_null=True)
     class Meta:
         model = Service
-        read_only_fields = ('id','provider','avg_rating')
+        read_only_fields = ('id','provider','avg_rating', "available_quantity")
         fields = (
             "id", "name", "description", "image", "price","location", "departure_time",
             "total_quantity","available_quantity", "provider", "category", "active",'avg_rating'
         )
+        extra_kwargs = {
+            "price": {"min_value": 0},
+        }
 
+class BookingCreateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Booking
+        fields = ("service", "quantity", "contact_name", "contact_phone", "check_in_date")
 
-
+class BookingSerializer(serializers.ModelSerializer):
+    service_name = serializers.CharField(source='service.name', read_only=True)
+    departure_time = serializers.DateTimeField(source="service.departure_time" ,read_only=True, allow_null=True)
+    customer_name = serializers.CharField(source='customer.get_full_name', read_only=True)
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+    class Meta:
+        model = Booking
+        fields = (
+            "id", "service", "service_name", "departure_time",
+            "customer", "customer_name", "quantity", "unit_price", "total_price",
+            "contact_name", "contact_phone", "check_in_date", "created_date",
+            "status", "status_display",
+        )
+        read_only_fields = fields

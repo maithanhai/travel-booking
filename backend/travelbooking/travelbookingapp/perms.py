@@ -14,3 +14,12 @@ class IsApprovedProvider(permissions.IsAuthenticated):
 class IsServiceOwner(IsApprovedProvider):
     def has_object_permission(self, request, view,obj):
         return obj.provider_id == request.user.pk
+
+class IsCustomer(permissions.IsAuthenticated):
+    def has_permission(self, request, view):
+        return (super().has_permission(request, view) and
+                request.user.role == User.Role.CUSTOMER)
+
+class IsBookingOwner(IsCustomer):
+    def has_object_permission(self, request, view, obj):
+        return obj.customer_id == request.user.pk
