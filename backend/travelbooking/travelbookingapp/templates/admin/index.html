@@ -1,0 +1,19 @@
+{% extends "admin/index.html" %}
+{% block content %}
+    <div class="module">
+        <table>
+            <caption>Báo cáo hệ thống</caption>
+            <tbody>
+                <tr>
+                    <th scope="row">
+                        <a href="{% url 'admin:stats_view' %}">Thống kê tổng quan</a>
+                    </th>
+                    <td>
+                        Xem số lượng dịch vụ, booking và doanh thu
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    {{ block.super }}
+{% endblock %}

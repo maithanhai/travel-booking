@@ -37,7 +37,7 @@ class Category(BaseModel):
 class Service(BaseModel):
     name = models.CharField(max_length=255)
     description = RichTextField()
-    image = CloudinaryField(null=True)
+    image = CloudinaryField()
     price = models.DecimalField(max_digits=10, decimal_places=0)
     location = models.CharField(max_length=255)
     departure_time = models.DateTimeField(null=True, blank=True)
