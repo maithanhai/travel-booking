@@ -8,7 +8,7 @@ r = DefaultRouter()
 r.register('users', UserViewSet)
 r.register('categories', CategoryViewSet)
 r.register('services', ServiceViewSet)
-r.register('provider/services/',ProviderServiceViewSet,basename="provider-service")
+r.register('provider/services',ProviderServiceViewSet,basename="provider-service")
 urlpatterns = [
     path('',include(r.urls)),
 ]
