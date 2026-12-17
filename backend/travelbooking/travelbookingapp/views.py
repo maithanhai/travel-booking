@@ -66,7 +66,7 @@ class ServiceViewSet(viewsets.ViewSet,generics.ListAPIView,generics.RetrieveAPIV
 class ProviderServiceViewSet(viewsets.ModelViewSet):
     queryset = Service.objects.all()
     serializer_class = serializers.ServiceSerializer
-    parser_classes = {parsers.MultiPartParser}
+    parser_classes = {parsers.MultiPartParser,parsers.JSONParser}
     pagination_class = paginators.ServicePaginator
     filter_backends = (filters.OrderingFilter,)
     ordering_fields = ('price','avg_rating')
@@ -97,9 +97,11 @@ class ProviderServiceViewSet(viewsets.ModelViewSet):
         except ProtectedError:
             raise ValidationError({"detail": "Dịch vụ có đơn đặt, chỉ có thể ngừng bán."})
     def perform_update(self, serializer):
-        if serializer.validated_data.get("active") is True:
+        if serializer.validated_data.get("active") is True and serializer.instance.active==False:
             raise ValidationError({'detail':'Dịch vụ đã ngừng bán không thể bật lại'})
         serializer.save()
+    def perform_create(self, serializer):
+        serializer.save(provider=self.request.user)
 
 
 
