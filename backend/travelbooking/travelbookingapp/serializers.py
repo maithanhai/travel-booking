@@ -1,8 +1,40 @@
+from oauth2_provider.views import TokenView
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
 
-from travelbookingapp.models import User
+from travelbookingapp.models import User, Category, Service
 
 
+class RegisterSerializer(serializers.ModelSerializer):
+    role = serializers.ChoiceField(choices=[
+        User.Role.PROVIDER,
+        User.Role.CUSTOMER,
+    ])
+    avatar = serializers.ImageField(required=False)
+    class Meta:
+        model = User
+        fields = (
+            "id", "username", "password","first_name", "last_name", "phone","avatar", "role",
+            "company_name", "address",
+            "is_approved",
+        )
+        read_only_fields = ("id", "is_approved")
+        extra_kwargs = {
+            "password": {
+                "write_only": True,
+            },
+        }
+    def validate(self, attrs):
+        provider_fields = ['company_name', 'address']
+        if attrs['role'] == User.Role.PROVIDER:
+            if not attrs.get('company_name') or not attrs.get('address'):
+                raise serializers.ValidationError('Thông tin nhà cung cấp không được trống')
+        else:
+            for field in provider_fields:
+                attrs.pop(field,None)
+        return attrs
+    def create(self, validated_data):
+        return User.objects.create_user(**validated_data)
 class UserSerializer(serializers.ModelSerializer):
     avatar = serializers.ImageField(required=False)
 
@@ -13,40 +45,27 @@ class UserSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             'password': {'write_only': True},
         }
-        read_only_fields = ('id','is_approved')
+        read_only_fields = ('id','is_approved','role')
+    def update(self, instance:User, validated_data):
+        password = validated_data.pop('password',None)
+        if password is not None:
+            instance.set_password(password)
+        return super().update(instance,validated_data)
 
-    def create(self, validated_data):
-        role = validated_data['role']
-        u = User()
-        if role == User.Role.PROVIDER:
-            if validated_data['company_name'] is None:
-                raise serializers.ValidationError('Tên nhà cung cấp không để trống')
-            if validated_data['address'] is None:
-                raise serializers.ValidationError('Địa chỉ nhà cung cấp không để trống')
-            u=User(
-                username=validated_data['username'],
-                first_name=validated_data['first_name'],
-                last_name=validated_data['last_name'],
-                phone=validated_data['phone'],
-                role=validated_data['role'],
-                email=validated_data['email'],
-                avatar=validated_data.get('avatar'),
-                company_name=validated_data['company_name'],
-                address=validated_data['address'],
-                description=validated_data.get('description'),)
-        elif role == User.Role.CUSTOMER:
-            u=User(
-                username=validated_data['username'],
-                first_name=validated_data['first_name'],
-                last_name=validated_data['last_name'],
-                email=validated_data['email'],
-                phone=validated_data['phone'],
-                role=validated_data['role'],
-                avatar=validated_data.get('avatar'))
-        else:
-            raise serializers.ValidationError('Dữ liệu không hợp lệ')
-        u.set_password(validated_data['password'])
-        u.save()
-        return u
+class CategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = ('id', 'name','description')
+
+class ServiceSerializer(serializers.ModelSerializer):
+    avg_rating = serializers.FloatField(read_only=True,allow_null=True)
+    class Meta:
+        model = Service
+        read_only_fields = ('id','provider','avg_rating')
+        fields = (
+            "id", "name", "description", "image", "price","location", "departure_time",
+            "total_quantity","available_quantity", "provider", "category", "active",'avg_rating'
+        )
+
 
 
