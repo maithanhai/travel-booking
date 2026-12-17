@@ -1,0 +1,106 @@
+{% extends "admin/base_site.html" %}
+{% block extrahead %}
+    {{ block.super }}
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet"
+        integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC" crossorigin="anonymous">
+{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+    <div class="card mb1-l">
+        <div class="card-body">
+            <form method="get">
+                <div class="d-flex align-items-center gap-2">
+                    <label for="year" class="form-label mb-0">Năm: </label>
+                    <input type="number" class="form-control" id="year" name="year" value="{{ year }}"
+                           min="2000" max="{{ current_year }}" style="width: 140px;" required>
+                    <button type="submit" class="btn btn-success">Thống kê</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mt-3">
+    <div class="col-md-4">
+        <div class="card p-3 h-100">
+            <h5>Dịch vụ đang hoạt động</h5>
+            <h2>{{ active_service_count }}</h2>
+            <small>Tại thời điểm hiện tại</small>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card p-3 h-100">
+            <h5>Tổng booking</h5>
+            <h2>{{ total_bookings }}</h2>
+            <small>Năm {{ year }} - Bao gồm mọi trạng thái</small>
+        </div>
+    </div>
+    <div class="col-md-4 ">
+        <div class="card p-3 h-100">
+            <h5>Doanh thu đã thanh toán</h5>
+            <h2>{{ total_revenue }} VNĐ</h2>
+            <small>Năm {{year}} - Chỉ tính thanh toán thành công</small>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mt-3">
+    <div class="col-12 col-lg-6">
+        <div class="card p-3">
+             <h5>Số booking theo tháng</h5>
+            <canvas id="bookingChart"></canvas>
+        </div>
+    </div>
+    <div class="col-12 col-lg-6">
+        <div class="card p-3">
+            <h5>Doanh thu theo tháng</h5>
+            <canvas id="revenueChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const dataBooking = Array(12).fill(0)
+    const dataRevenue = Array(12).fill(0)
+    {%for item in monthly_bookings%}
+        dataBooking[{{ item.created_date__month }} - 1] = {{ item.total_bookings }};
+    {%endfor%}
+    {%for item in monthly_revenue%}
+        dataRevenue[{{ item.updated_date__month }} - 1] = {{ item.sum_revenue }};
+    {%endfor%}
+    const months = [{%for m in months%}"Tháng {{m}}",{%endfor%}];
+
+    new Chart(document.getElementById('bookingChart'), {
+        type: 'bar',
+        data: {
+            labels: months,
+            datasets: [{
+                label: 'Số Booking',
+                data: dataBooking,
+                borderWidth:1
+            }]
+        },
+        options: {
+            scales: { y: { beginAtZero: true } }
+        }
+    });
+
+    new Chart(document.getElementById('revenueChart'), {
+        type: 'line',
+        data: {
+            labels: months,
+            datasets: [{
+                label: 'Danh thu (VNĐ)',
+                data: dataRevenue,
+                fill: false,
+                borderColor: 'rgb(75, 192, 192)',
+                tension: 0.1
+            }]
+        },
+        options: {
+            scales: { y: { beginAtZero: true } },
+        }
+    });
+</script>
+{% endblock %}
