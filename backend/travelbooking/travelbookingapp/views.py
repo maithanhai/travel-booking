@@ -3,13 +3,14 @@ from datetime import date, datetime
 
 from django.db import transaction
 from django.db.models import Avg, F, ProtectedError
+from django.db.models.aggregates import Sum, Count
 from rest_framework import viewsets, generics, permissions, parsers, status, filters
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from travelbookingapp import serializers, paginators, perms
-from travelbookingapp.models import User, Category, Service, Booking
+from travelbookingapp.models import User, Category, Service, Booking, Payment
 from travelbookingapp.serializers import UserSerializer
 
 
@@ -227,3 +228,54 @@ class ProviderBookingViewSet(viewsets.ViewSet, generics.ListAPIView, generics.Re
             service.available_quantity+=booking.quantity
             service.save(update_fields=["available_quantity", "updated_date"])
         return Response(self.get_serializer(booking).data,status.HTTP_200_OK)
+
+class ProviderStatsViewSet(viewsets.ViewSet):
+    permission_classes = [perms.IsApprovedProvider]
+    @action(url_path="stats",detail=False,methods=['get'])
+    def stats(self, request):
+        now=datetime.now()
+        total_customers=Booking.objects.filter(
+            service__provider=request.user,
+            created_date__year=now.year)\
+        .aggregate(total_customer=Count("customer__id", distinct=True))['total_customer']
+        total_revenue=Payment.objects.filter(
+            booking__service__provider=request.user,
+            status=Payment.Status.SUCCESS,
+            updated_date__year=now.year)\
+        .aggregate(total_revenue=Sum("amount",default=0))['total_revenue']
+        top5_services=Payment.objects.filter(
+            booking__service__provider=request.user,
+            status=Payment.Status.SUCCESS,
+            updated_date__year=now.year
+        )\
+        .values(id=F("booking__service_id"),name=F("booking__service__name"))\
+        .annotate(
+            customers=Count("booking__customer__id",distinct=True),
+            revenue=Sum("amount")
+        )\
+        .order_by("-revenue","id")[:5]
+        return Response({
+                "total_customers": total_customers,
+                "total_revenue": total_revenue,
+                "top5_services": list(top5_services)
+        },status.HTTP_200_OK)
+
+    @action(url_path="stats/revenue",detail=False,methods=['get'])
+    def stats_revenue(self, request):
+        now=datetime.now()
+        period=self.request.query_params.get("period","month")
+        payments = Payment.objects.filter(
+            booking__service__provider=request.user,
+            status=Payment.Status.SUCCESS,
+            updated_date__year=now.year
+        )
+        if period == "month":
+            revenue=payments.values(month=F("updated_date__month"))\
+                .annotate(revenue=Sum("amount"))\
+                .order_by("month")
+        elif period == "quarter":
+            revenue=payments.values(quarter=F("updated_date__quarter"))\
+                .annotate(revenue=Sum("amount"))\
+                .order_by("quarter")
+        else: raise ValidationError({"period": "Loại thời gian không hợp lệ"})
+        return Response(revenue,status.HTTP_200_OK)

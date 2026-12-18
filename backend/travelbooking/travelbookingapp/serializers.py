@@ -12,7 +12,6 @@ class RegisterSerializer(serializers.ModelSerializer):
         User.Role.PROVIDER,
         User.Role.CUSTOMER,
     ])
-    avatar = serializers.ImageField(required=False)
     class Meta:
         model = User
         fields = (
@@ -22,9 +21,8 @@ class RegisterSerializer(serializers.ModelSerializer):
         )
         read_only_fields = ("id", "is_approved")
         extra_kwargs = {
-            "password": {
-                "write_only": True,
-            },
+            "password": {"write_only": True},
+            'avatar': {'required': False},
         }
     def validate(self, attrs):
         provider_fields = ['company_name', 'address']
@@ -38,14 +36,13 @@ class RegisterSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         return User.objects.create_user(**validated_data)
 class UserSerializer(serializers.ModelSerializer):
-    avatar = serializers.ImageField(required=False)
-
     class Meta:
         model = User
         fields = ('id', 'username', 'password', 'first_name', 'last_name','email','phone',
                   'avatar', 'role', 'company_name', 'address', 'description','is_approved')
         extra_kwargs = {
             'password': {'write_only': True},
+            'avatar':{'required':False},
         }
         read_only_fields = ('id','is_approved','role')
     def update(self, instance:User, validated_data):
@@ -60,6 +57,7 @@ class CategorySerializer(serializers.ModelSerializer):
         fields = ('id', 'name','booking_type','description')
 
 class ServiceSerializer(serializers.ModelSerializer):
+    active = serializers.BooleanField(default=True)
     avg_rating = serializers.FloatField(read_only=True,allow_null=True)
     class Meta:
         model = Service
