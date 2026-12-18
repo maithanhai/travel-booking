@@ -1,3 +1,5 @@
+from datetime import datetime, date
+
 from oauth2_provider.views import TokenView
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
@@ -64,16 +66,57 @@ class ServiceSerializer(serializers.ModelSerializer):
         read_only_fields = ('id','provider','avg_rating', "available_quantity")
         fields = (
             "id", "name", "description", "image", "price","location", "departure_time",
-            "total_quantity","available_quantity", "provider", "category", "active",'avg_rating'
+            "total_quantity","available_quantity",'booking_type', "provider", "category", "active",'avg_rating'
         )
         extra_kwargs = {
             "price": {"min_value": 0},
         }
+    def validate(self, attrs):
+        service = self.instance
+        booking_type = attrs.get("booking_type",service.booking_type if service else None,)
+        departure = attrs.get("departure_time",service.departure_time if service else None,)
+        if booking_type == Service.BookingType.TRIP and departure is None:
+            raise serializers.ValidationError({"departure_time": "Dịch vụ theo chuyến phải có thời gian khởi hành."})
+
+        if service is None:
+            return attrs
+        if not service.active and attrs.get('active') is True:
+            raise serializers.ValidationError({"active": "Dịch vụ đã ngừng bán không thể mở bán lại."})
+
+        used_quantity = service.total_quantity - service.available_quantity
+        new_total = attrs.get("total_quantity", service.total_quantity)
+        if new_total < used_quantity:
+            raise serializers.ValidationError({
+                "total_quantity": "Tổng số chỗ không được thấp hơn số đã đặt."
+            })
+        return attrs
 
 class BookingCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Booking
         fields = ("service", "quantity", "contact_name", "contact_phone", "check_in_date")
+
+    def validate(self, attrs):
+        service = attrs["service"]
+        quantity = attrs["quantity"]
+        check_in_date = attrs.get("check_in_date")
+        if not service.active:
+            raise serializers.ValidationError({"service": "Dịch vụ đã ngừng bán."})
+        if service.booking_type == Service.BookingType.STAY:
+            if check_in_date is None or check_in_date < date.today():
+                raise serializers.ValidationError({"check_in_date": "Chọn ngày nhận phòng từ hôm nay trở đi."})
+        else:
+            if check_in_date is not None:
+                raise serializers.ValidationError({"check_in_date": "Chỉ nhập ngày nhận phòng với dịch vụ lưu trú."})
+            if (service.departure_time is not None and service.departure_time <= datetime.now()):
+                raise serializers.ValidationError({"service": "Dịch vụ đã khởi hành."})
+
+        if quantity > service.available_quantity:
+            raise serializers.ValidationError({"quantity": "Dịch vụ không còn đủ chỗ."})
+
+        if service.price < 0:
+            raise serializers.ValidationError({"service": "Giá dịch vụ không hợp lệ."})
+        return attrs
 
 class BookingSerializer(serializers.ModelSerializer):
     service_name = serializers.CharField(source='service.name', read_only=True)

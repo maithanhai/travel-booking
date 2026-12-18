@@ -61,9 +61,9 @@ class ReviewInline(admin.TabularInline):
         return False
 
 class ServiceAdmin(admin.ModelAdmin):
-    list_display = ['id', 'name', 'price', 'location', 'total_quantity', 'available_quantity']
+    list_display = ['id', 'name', 'price', 'location', 'total_quantity', 'available_quantity','booking_type']
     search_fields = ['name','location']
-    list_filter = ['category', 'active']
+    list_filter = ['category', 'active','booking_type']
     readonly_fields = ['image_view']
     fields = (
         "name", "description", "image_view","image", "price", "location",

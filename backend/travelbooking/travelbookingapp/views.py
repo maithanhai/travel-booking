@@ -1,14 +1,12 @@
 from gc import get_objects
-from zoneinfo import ZoneInfo
+from datetime import date, datetime
 
+from django.db import transaction
 from django.db.models import Avg, F, ProtectedError
-from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from rest_framework import viewsets, generics, permissions, parsers, status, filters
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
-from django.db import transaction
 
 from travelbookingapp import serializers, paginators, perms
 from travelbookingapp.models import User, Category, Service, Booking
@@ -72,7 +70,7 @@ class ServiceViewSet(viewsets.ViewSet,generics.ListAPIView,generics.RetrieveAPIV
 class ProviderServiceViewSet(viewsets.ModelViewSet):
     queryset = Service.objects.all()
     serializer_class = serializers.ServiceSerializer
-    parser_classes = {parsers.MultiPartParser,parsers.JSONParser}
+    parser_classes = {parsers.MultiPartParser}
     pagination_class = paginators.ServicePaginator
     filter_backends = (filters.OrderingFilter,)
     ordering_fields = ('price','avg_rating')
@@ -104,39 +102,17 @@ class ProviderServiceViewSet(viewsets.ModelViewSet):
             raise ValidationError({"detail": "Dịch vụ có đơn đặt, chỉ có thể ngừng bán."})
 
     def perform_update(self, serializer):
-        with transaction.atomic():
-            service = get_object_or_404(
-                Service.objects.select_for_update(),
-                pk=serializer.instance.pk,
-                provider=self.request.user,
-            )
+        service = serializer.instance
 
-            data = serializer.validated_data
-            if data.get("active") is True and not service.active:
-                raise ValidationError({
-                    "detail": "Dịch vụ đã ngừng bán không thể bật lại."
-                })
-
-            service.avg_rating = serializer.instance.avg_rating
-            serializer.instance = service
-
-            if "total_quantity" in data:
-                used_quantity = service.total_quantity - service.available_quantity
-                new_total = data["total_quantity"]
-
-                if new_total < used_quantity:
-                    raise ValidationError({
-                        "total_quantity": "Tổng số chỗ không được thấp hơn số đã đặt."
-                    })
-                serializer.save(available_quantity=new_total - used_quantity)
-            else:
-                serializer.save()
+        if "total_quantity" in serializer.validated_data:
+            used_quantity = service.total_quantity - service.available_quantity
+            new_total = serializer.validated_data["total_quantity"]
+            serializer.save(available_quantity=new_total - used_quantity)
+        else:
+            serializer.save()
 
     def perform_create(self, serializer):
-        serializer.save(provider=self.request.user,
-                        available_quantity=serializer.validated_data["total_quantity"])
-
-BOOKING_TIMEZONE = ZoneInfo("Asia/Ho_Chi_Minh")
+        serializer.save(provider=self.request.user,available_quantity=serializer.validated_data["total_quantity"])
 
 class BookingViewSet(viewsets.ViewSet, generics.ListAPIView, generics.RetrieveAPIView):
     serializer_class = serializers.BookingSerializer
@@ -145,15 +121,13 @@ class BookingViewSet(viewsets.ViewSet, generics.ListAPIView, generics.RetrieveAP
 
     def get_queryset(self):
         queryset = Booking.objects.filter(customer=self.request.user).select_related(
-            'service', "customer").order_by('-created_date', "-id")
-
+            'service', "customer").order_by('-created_date', "-id")# co the bo created_date
         if self.action == 'list':
             booking_status = self.request.query_params.get('status', None)
             if booking_status is not None:
                 if booking_status not in Booking.Status.values:
                     raise ValidationError({"status":"Trạng thái booking không hợp lệ!"})
                 queryset = queryset.filter(status=booking_status)
-
         return queryset
 
     def get_serializer_class(self):
@@ -165,89 +139,48 @@ class BookingViewSet(viewsets.ViewSet, generics.ListAPIView, generics.RetrieveAP
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-
-        quantity = data['quantity']
-        check_in_date = data.get('check_in_date')
+        service = data["service"]
+        quantity = data["quantity"]
 
         with transaction.atomic():
-            service = get_object_or_404(
-                Service.objects.select_for_update(),
-                pk = data["service"].pk,
-            )
-
-            if not service.active:
-                raise ValidationError({"service": "Dịch vụ đã ngừng bán!"})
-
-            if service.category.name == "Khách sạn":
-                today = timezone.localdate(timezone = BOOKING_TIMEZONE)
-                if check_in_date is None or check_in_date < today:
-                    raise ValidationError({"check_in_date": "Chọn ngày nhận phòng từ hôm nay trở đi!"})
-            else:
-                if check_in_date is not None:
-                    raise ValidationError({"check_in_date": "Chỉ nhập ngày nhận phòng khi đặt khách sạn!"})
-                if (service.departure_time is not None and service.departure_time <= timezone.now()):
-                    raise ValidationError({"service": "Dịch vụ đã khởi hành."})
-
-            if quantity > service.available_quantity:
-                raise ValidationError({"quantity": "Dịch vụ không còn đủ chỗ."})
-
-            unit_price = service.price
-            if unit_price < 0:
-                raise ValidationError({"service": "Giá dịch vụ không hợp lệ."})
-
-            total_price = unit_price * quantity
-            if total_price > 99_999_999_999:
-                raise ValidationError({
-                    "quantity": "Tổng tiền vượt giới hạn cho phép của một đơn."
-                })
-
             booking = Booking.objects.create(
                 customer=request.user,
                 service=service,
                 quantity=quantity,
-                unit_price=unit_price,
-                total_price=total_price,
+                unit_price=service.price,
+                total_price=service.price * quantity,
                 contact_name=data["contact_name"],
                 contact_phone=data["contact_phone"],
-                check_in_date=check_in_date,
+                check_in_date=data.get("check_in_date"),
             )
-
             service.available_quantity-=quantity
             service.save(update_fields=["available_quantity", "updated_date"])
-
-        result = serializers.BookingSerializer(booking)
-        return Response(result.data, status=status.HTTP_201_CREATED)
+        return Response(serializers.BookingSerializer(booking).data,status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=['post'])
+    @transaction.atomic()
     def cancel(self, request, pk=None):
-        bookings = Booking.objects.filter(customer=request.user)
-        booking_ref = get_object_or_404(bookings.only("service_id"), pk=pk)
+        booking = self.get_object()
+        service = booking.service
+        if booking.status != Booking.Status.PENDING:
+            raise ValidationError({
+                "status": "Chỉ có thể hủy đơn đang chờ thanh toán."
+            })
 
-        with transaction.atomic():
-
-            service = Service.objects.select_for_update().get(pk=booking_ref.service_id)
-
-            booking = get_object_or_404(bookings.select_for_update(), pk=pk)
-
-            if booking.status != Booking.Status.PENDING:
+        if booking.check_in_date is not None:
+            today = date.today()
+            if booking.check_in_date <= today:
                 raise ValidationError({
-                    "status": "Chỉ có thể hủy đơn đang chờ thanh toán."
+                    "check_in_date": "Phải hủy trước ngày nhận phòng."
                 })
+        elif service.departure_time is not None and service.departure_time <= datetime.now().astimezone():
+            raise ValidationError({"service":"Dịch vụ đã khởi hành."})
 
-            if booking.check_in_date is not None:
-                today = timezone.localdate(timezone=BOOKING_TIMEZONE)
-                if booking.check_in_date <= today:
-                    raise ValidationError({
-                        "check_in_date": "Phải hủy trước ngày nhận phòng."
-                    })
-            elif (service.departure_time is not None and service.departure_time <= timezone.now()):
-                raise ValidationError({"service":"Dịch vụ đã khởi hành."})
+        booking.status = Booking.Status.CANCELLED
+        booking.save(update_fields=["status", "updated_date"])
 
-            booking.status = Booking.Status.CANCELLED
-            booking.save(update_fields=["status", "updated_date"])
-
-            service.available_quantity += booking.quantity
-            service.save(update_fields=["available_quantity", "updated_date"])
+        service.available_quantity += booking.quantity
+        service.save(update_fields=["available_quantity", "updated_date"])
 
         return Response(self.get_serializer(booking).data,status.HTTP_200_OK)
 
@@ -258,50 +191,38 @@ class ProviderBookingViewSet(viewsets.ViewSet, generics.ListAPIView, generics.Re
 
     def get_queryset(self):
         queryset = Booking.objects.filter(service__provider=self.request.user).select_related(
-            "customer", "service").order_by("-created_date", "-id")
-
+            "customer", "service").order_by("-created_date", "-id") # co the bo created_date
         if self.action == "list":
             service_id = self.request.query_params.get("service_id")
-            if service_id is not None:
-                try:
-                    service_id = int(service_id)
-                except ValueError:
-                    raise ValidationError({"service_id": "Mã dịch vụ phải là số nguyên."})
-                if service_id < 1:
-                    raise ValidationError({"service_id": "Mã dịch vụ phải lớn hơn 0."})
+            if service_id is None:
+                raise ValidationError({"service_id": "Mã dịch vụ không hợp lệ"})
+            else:
                 queryset = queryset.filter(service_id=service_id)
-
             booking_status = self.request.query_params.get("status")
             if booking_status is not None:
                 if booking_status not in Booking.Status.values:
-                    raise ValidationError({"status": "Trạng thái không hợp lệ."})
+                    raise ValidationError({"status": "Trạng thái Booking không hợp lệ."})
                 queryset = queryset.filter(status=booking_status)
-
         return queryset
 
     @action(detail=True, methods=['post'])
     def complete(self, request, pk=None):
-        booking_ref = get_object_or_404(Booking.objects.filter(
-            service__provider=request.user).only("service_id"), pk=pk)
+        booking = self.get_object()
+        service = booking.service
+        if booking.status != Booking.Status.CONFIRMED:
+            raise ValidationError({"status": "Chỉ có thể hoàn thành đơn đã xác nhận."})
 
-        with transaction.atomic():
-            service = get_object_or_404(Service.objects.select_for_update(),
-                                        pk=booking_ref.service_id,
-                                        provider = request.user)
-            booking = get_object_or_404(Booking.objects.select_for_update(), pk=pk, service_id = service.pk)
+        if booking.check_in_date is not None:
+            today = date.today()
+            if booking.check_in_date > today:
+                raise ValidationError({"check_in_date": "Chưa đến ngày nhận phòng."})
+        elif service.departure_time is not None and service.departure_time > datetime.now():
+            raise ValidationError({"service": "Dịch vụ chưa khởi hành."})
 
-            if booking.status != Booking.Status.CONFIRMED:
-                raise ValidationError({
-                    "status": "Chỉ có thể hoàn thành đơn đã xác nhận."
-                })
-
-            if booking.check_in_date is not None:
-                today = timezone.localdate(timezone=BOOKING_TIMEZONE)
-                if booking.check_in_date > today:
-                    raise ValidationError({"check_in_date": "Chưa đến ngày nhận phòng."})
-            elif (service.departure_time is not None and service.departure_time > timezone.now()):
-                raise ValidationError({"service": "Dịch vụ chưa khởi hành."})
-
-            booking.status = Booking.Status.COMPLETED
-            booking.save(update_fields=["status", "updated_date"])
+        booking.status = Booking.Status.COMPLETED
+        booking.save(update_fields=["status", "updated_date"])
+        # Nếu STAY thi tái số phòng += quantity
+        if service.booking_type == Service.BookingType.STAY:
+            service.available_quantity+=booking.quantity
+            service.save(update_fields=["available_quantity", "updated_date"])
         return Response(self.get_serializer(booking).data,status.HTTP_200_OK)
