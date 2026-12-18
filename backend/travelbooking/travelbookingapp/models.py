@@ -28,16 +28,17 @@ class BaseModel(models.Model):
         abstract = True
 
 class Category(BaseModel):
+    class BookingType(models.TextChoices):
+        STAY = 'STAY', 'Lưu trú'
+        TRIP = 'TRIP', 'Theo chuyến'
     name = models.CharField(max_length=100, unique=True)
+    booking_type = models.CharField(max_length=20, choices=BookingType)
     description = models.TextField(blank=True)
 
     def __str__(self):
         return self.name
 
 class Service(BaseModel):
-    class BookingType(models.TextChoices):
-        STAY = 'STAY', 'Lưu trú'
-        TRIP = 'TRIP', 'Theo chuyến'
     name = models.CharField(max_length=255)
     description = RichTextField()
     image = CloudinaryField()
@@ -46,7 +47,6 @@ class Service(BaseModel):
     departure_time = models.DateTimeField(null=True, blank=True)
     total_quantity = models.PositiveIntegerField()
     available_quantity = models.PositiveIntegerField()
-    booking_type=models.CharField(max_length=20, choices=BookingType)
 
     provider = models.ForeignKey(User, on_delete=models.PROTECT)
     category = models.ForeignKey(Category, on_delete=models.PROTECT)
@@ -67,7 +67,7 @@ class Booking(BaseModel):
     total_price = models.DecimalField(max_digits=11, decimal_places=0)
     contact_name = models.CharField(max_length=100)
     contact_phone = models.CharField(max_length=15)
-    check_in_date = models.DateTimeField(null=True, blank=True)
+    check_in_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=Status, default=Status.PENDING)
 
     def __str__(self):

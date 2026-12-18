@@ -57,7 +57,7 @@ class UserSerializer(serializers.ModelSerializer):
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
-        fields = ('id', 'name','description')
+        fields = ('id', 'name','booking_type','description')
 
 class ServiceSerializer(serializers.ModelSerializer):
     avg_rating = serializers.FloatField(read_only=True,allow_null=True)
@@ -66,17 +66,20 @@ class ServiceSerializer(serializers.ModelSerializer):
         read_only_fields = ('id','provider','avg_rating', "available_quantity")
         fields = (
             "id", "name", "description", "image", "price","location", "departure_time",
-            "total_quantity","available_quantity",'booking_type', "provider", "category", "active",'avg_rating'
+            "total_quantity","available_quantity", "provider", "category", "active",'avg_rating'
         )
         extra_kwargs = {
             "price": {"min_value": 0},
         }
     def validate(self, attrs):
         service = self.instance
-        booking_type = attrs.get("booking_type",service.booking_type if service else None,)
+        category = attrs.get("category",service.category if service else None)
+        booking_type = category.booking_type if category else None
         departure = attrs.get("departure_time",service.departure_time if service else None,)
-        if booking_type == Service.BookingType.TRIP and departure is None:
+        if booking_type == Category.BookingType.TRIP and departure is None:
             raise serializers.ValidationError({"departure_time": "Dịch vụ theo chuyến phải có thời gian khởi hành."})
+        if booking_type == Category.BookingType.STAY and departure is not None:
+            raise serializers.ValidationError({"departure_time": "Dịch vụ lưu trú không có thời gian khởi hành."})
 
         if service is None:
             return attrs
@@ -86,9 +89,7 @@ class ServiceSerializer(serializers.ModelSerializer):
         used_quantity = service.total_quantity - service.available_quantity
         new_total = attrs.get("total_quantity", service.total_quantity)
         if new_total < used_quantity:
-            raise serializers.ValidationError({
-                "total_quantity": "Tổng số chỗ không được thấp hơn số đã đặt."
-            })
+            raise serializers.ValidationError({"total_quantity": "Tổng số chỗ không được thấp hơn số đã đặt."})
         return attrs
 
 class BookingCreateSerializer(serializers.ModelSerializer):
@@ -102,13 +103,13 @@ class BookingCreateSerializer(serializers.ModelSerializer):
         check_in_date = attrs.get("check_in_date")
         if not service.active:
             raise serializers.ValidationError({"service": "Dịch vụ đã ngừng bán."})
-        if service.booking_type == Service.BookingType.STAY:
+        if service.category.booking_type == Category.BookingType.STAY:
             if check_in_date is None or check_in_date < date.today():
                 raise serializers.ValidationError({"check_in_date": "Chọn ngày nhận phòng từ hôm nay trở đi."})
         else:
             if check_in_date is not None:
                 raise serializers.ValidationError({"check_in_date": "Chỉ nhập ngày nhận phòng với dịch vụ lưu trú."})
-            if (service.departure_time is not None and service.departure_time <= datetime.now()):
+            if service.departure_time is not None and service.departure_time <= datetime.now():
                 raise serializers.ValidationError({"service": "Dịch vụ đã khởi hành."})
 
         if quantity > service.available_quantity:

@@ -17,13 +17,14 @@ export DJANGO_SUPERUSER_PASSWORD=123456
 python manage.py createsuperuser --no-input || echo "SuperUser đã tồn tại!"
 
 echo "=== Chèn dữ liệu mẫu TravelBooking ==="
-python manage.py shell << 'EOF'
+python manage.py shell -c "import sys; exec(compile(sys.stdin.read(), 'TravelBooking seed', 'exec'))" << 'EOF'
 import sys
 sys.stdout.reconfigure(encoding='utf-8')
 
 from datetime import timedelta
 from django.utils import timezone
 from django.contrib.auth.hashers import make_password
+from django.db.models import Sum
 from travelbookingapp.models import Category, Service, Booking, Payment, Review
 from django.contrib.auth import get_user_model
 
@@ -92,10 +93,22 @@ for username, first, last in [('customer', 'An', 'Nguyễn Văn'), ('customer2',
     user.save()
     customers.append(user)
 
-# 2. Categories
-tour, _ = Category.objects.get_or_create(name='Tour du lịch', defaults={'description': 'Các tour tham quan và nghỉ dưỡng'})
-hotel, _ = Category.objects.get_or_create(name='Khách sạn', defaults={'description': 'Dịch vụ lưu trú và thuê phòng'})
-transport, _ = Category.objects.get_or_create(name='Vé di chuyển', defaults={'description': 'Vé máy bay, tàu hỏa và xe khách'})
+# 2. Categories: mỗi danh mục quyết định một kiểu đặt chỗ.
+categories = []
+for name, booking_type, description in [
+    ('Tour du lịch', Category.BookingType.TRIP, 'Các tour tham quan và nghỉ dưỡng'),
+    ('Khách sạn', Category.BookingType.STAY, 'Dịch vụ lưu trú và thuê phòng'),
+    ('Vé di chuyển', Category.BookingType.TRIP, 'Vé máy bay, tàu hỏa và xe khách'),
+]:
+    category, _ = Category.objects.get_or_create(name=name, defaults={
+        'booking_type': booking_type,
+        'description': description,
+    })
+    category.booking_type = booking_type
+    category.full_clean()
+    category.save()
+    categories.append(category)
+tour, hotel, transport = categories
 
 # Resource identifier dùng cùng cloud_name đã cấu hình trong settings.
 images = {
@@ -139,19 +152,17 @@ data = [
 ]
 services = []
 for i, (category, provider, name, location, price) in enumerate(data):
-    booking_type = Service.BookingType.STAY if category == hotel else Service.BookingType.TRIP
+    booking_type = category.booking_type
     departure = None
-    if booking_type == Service.BookingType.TRIP:
+    if booking_type == Category.BookingType.TRIP:
         departure = now - timedelta(days=7) if statuses[i % 4] == Booking.Status.COMPLETED else now + timedelta(days=7+i)
     service, _ = Service.objects.get_or_create(name=name, category=category, provider=provider, defaults={
         'description': f'<p>{name}. Dịch vụ du lịch tại {location}.</p>',
         'image': images[category.pk], 'price': price, 'location': location,
-        'booking_type': booking_type,
         'departure_time': departure,
         'total_quantity': 40, 'available_quantity': 40,
     })
-    service.booking_type = booking_type
-    if booking_type == Service.BookingType.STAY:
+    if booking_type == Category.BookingType.STAY:
         service.departure_time = None
     elif service.departure_time is None:
         service.departure_time = departure
@@ -162,7 +173,7 @@ for i, (category, provider, name, location, price) in enumerate(data):
     services.append(service)
 
 # 4. Bookings, Payments, Reviews
-# Mỗi đơn mẫu có contact_name riêng để chạy lại không trừ tồn kho lần nữa.
+# Mỗi đơn mẫu có contact_name riêng để chạy lại không tạo trùng.
 for i, service in enumerate(services):
     customer = customers[i % len(customers)]
     status = statuses[i % len(statuses)]
@@ -170,11 +181,8 @@ for i, service in enumerate(services):
     contact = f'{customer.last_name} {customer.first_name} (Mẫu {i+1})'
     booking = Booking.objects.filter(customer=customer, service=service, contact_name=contact).first()
     if booking is None:
-        service.refresh_from_db()
-        if status != Booking.Status.CANCELLED and service.available_quantity < quantity:
-            raise ValueError(f'Dịch vụ {service.pk} không đủ chỗ cho booking mẫu.')
         check_in_date = None
-        if service.booking_type == Service.BookingType.STAY:
+        if service.category.booking_type == Category.BookingType.STAY:
             check_in_date = today - timedelta(days=7) if status == Booking.Status.COMPLETED else today + timedelta(days=7)
         booking = Booking(customer=customer, service=service, quantity=quantity,
             unit_price=service.price, total_price=service.price * quantity,
@@ -182,11 +190,8 @@ for i, service in enumerate(services):
             check_in_date=check_in_date, status=status)
         booking.full_clean()
         booking.save()
-        if status != Booking.Status.CANCELLED:
-            service.available_quantity -= quantity
-            service.save(update_fields=['available_quantity', 'updated_date'])
     if booking.status == Booking.Status.COMPLETED:
-        if service.booking_type == Service.BookingType.STAY:
+        if service.category.booking_type == Category.BookingType.STAY:
             if booking.check_in_date is None or booking.check_in_date > today:
                 booking.check_in_date = today - timedelta(days=7)
         elif service.departure_time > now:
@@ -208,11 +213,19 @@ for i, service in enumerate(services):
 
 for category in (tour, hotel, transport):
     category.full_clean()
+# Tính lại từ các đơn hiện có để chạy lại không trừ/hoàn chỗ nhiều lần.
+# STAY hoàn thành đã trả phòng; TRIP hoàn thành vẫn tiêu thụ chỗ của chuyến.
 for service in services:
     service.refresh_from_db()
+    held_bookings = service.booking_set.exclude(status=Booking.Status.CANCELLED)
+    if service.category.booking_type == Category.BookingType.STAY:
+        held_bookings = held_bookings.exclude(status=Booking.Status.COMPLETED)
+    used_quantity = held_bookings.aggregate(total=Sum('quantity', default=0))['total']
+    if used_quantity > service.total_quantity:
+        raise ValueError(f'Dịch vụ {service.pk} có số chỗ đã đặt vượt tổng số chỗ.')
+    service.available_quantity = service.total_quantity - used_quantity
     service.full_clean()
-    if not 0 <= service.available_quantity <= service.total_quantity:
-        raise ValueError(f'Số chỗ không hợp lệ cho dịch vụ {service.pk}.')
+    service.save(update_fields=['available_quantity', 'updated_date'])
 
 print('=> Đã chèn và kiểm tra dữ liệu mẫu TravelBooking thành công!')
 EOF
