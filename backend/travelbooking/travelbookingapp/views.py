@@ -206,6 +206,7 @@ class ProviderBookingViewSet(viewsets.ViewSet, generics.ListAPIView, generics.Re
         return queryset
 
     @action(detail=True, methods=['post'])
+    @transaction.atomic()
     def complete(self, request, pk=None):
         booking = self.get_object()
         service = booking.service
@@ -222,7 +223,7 @@ class ProviderBookingViewSet(viewsets.ViewSet, generics.ListAPIView, generics.Re
         booking.status = Booking.Status.COMPLETED
         booking.save(update_fields=["status", "updated_date"])
         # Nếu STAY thi tái số phòng += quantity
-        if service.booking_type == Service.BookingType.STAY:
+        if service.category.booking_type == Category.BookingType.STAY:
             service.available_quantity+=booking.quantity
             service.save(update_fields=["available_quantity", "updated_date"])
         return Response(self.get_serializer(booking).data,status.HTTP_200_OK)
