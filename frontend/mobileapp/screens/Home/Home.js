@@ -5,6 +5,7 @@ import Styles from "../../styles/Styles";
 import Apis, { API_ENDPOINTS } from "../../configs/Apis";
 import MyIndicator from "../../components/MyIndicator";
 import ServiceItem from "../../components/ServiceItem";
+import { useNavigation } from "@react-navigation/native";
 
 const Home = () =>{
     const [categories, setCategories] = useState([]);
@@ -14,12 +15,11 @@ const Home = () =>{
     const [q, setQ] = useState();
     const [page, setPage] = useState(1);
     const [hasNext, setHasNext] = useState(false);
+    const nav=useNavigation();
 
     const loadCategories=()=>{
         return Apis.get(API_ENDPOINTS.categories)
-        .then(res=>{
-            setCategories(res.data);
-        })
+        .then(res=>setCategories(res.data))
         .catch(err=>{console.error(err)});
     }
 
@@ -57,6 +57,10 @@ const Home = () =>{
         return () => clearTimeout(timer);
     },[q, cateId, page]);
 
+    useEffect(()=>{
+        setPage(1)
+    },[q,cateId])
+
     const loadMore= ()=>{
         if (!loading && hasNext){
             setPage(prev => prev + 1);
@@ -65,22 +69,23 @@ const Home = () =>{
 
     return (
         <View style={Styles.container}>
-            <Searchbar placeholder="Tìm kiểm tên dịch vụ ..." onChangeText={text=>{setPage(1); setQ(text)}} value={q} />
+            <Searchbar placeholder="Tìm kiểm tên dịch vụ ..." onChangeText={text=>{setQ(text)}} value={q} />
             <View style={Styles.row}>
-                <TouchableOpacity onPress={()=>{setPage(1); setCateId(null)}}>
+                <TouchableOpacity onPress={()=>{setCateId(null)}}>
                     <Chip style={Styles.margin} selected={cateId===null}>Tất cả</Chip>
                 </TouchableOpacity>
                 {categories.map(c=>(
-                    <TouchableOpacity key={c.id} onPress={()=>{setPage(1); setCateId(c.id)}}>
+                    <TouchableOpacity key={c.id} onPress={()=>{setCateId(c.id)}}>
                         <Chip style={Styles.margin}selected={cateId===c.id}>{c.name}</Chip>
                     </TouchableOpacity>
                 ))}
             </View>
-            {loading && page === 1 && <MyIndicator />}
-            <FlatList style={Styles.padding} ListFooterComponent={loading&&page>1?<MyIndicator/>:null} 
+            <FlatList style={Styles.padding} 
+                ListHeaderComponent={loading&&<MyIndicator/>}
+                ListFooterComponent={loading&&page>1?<MyIndicator/>:null} 
                 onEndReached={loadMore} 
                 data={services}
-                renderItem={({item})=><ServiceItem service={item} onPress={()=>{}} />}
+                renderItem={({item})=><ServiceItem service={item} onPress={()=>{nav.navigate("serviceDetail",{serviceId:item.id})}} />}
             />
         </View>
     )
