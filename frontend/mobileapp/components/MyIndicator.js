@@ -1,7 +1,8 @@
-import { ActivityIndicator } from "react-native"
+import {  } from "react-native"
+import { ActivityIndicator } from "react-native-paper"
 
-const MyIndicator = ()=>{
-    return <ActivityIndicator size="40" color="blue" />
+const MyIndicator = ({size,style})=>{
+    return <ActivityIndicator size={size} style={style}/>
 }
 
 export default MyIndicator

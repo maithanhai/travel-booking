@@ -37,17 +37,17 @@ const ServiceDetail = ({route}) =>{
     }
 
     return (
-        <ScrollView>
+        <ScrollView style={Styles.padding}>
             <Image source={{uri:service.image}} style={Styles.cardImage}/>
-            <Text>{service.name}</Text>
-            <RenderHTML source={{
-                'html':service.description
-            }}/>
+            <Text style={{color:'lightgreen'}}>{service.name}</Text>
             <Text>{service.price}</Text>
             <Text>{service.location}</Text>
             <Text>{service.departure_time}</Text>
             <Text>{service.available_quantity}</Text>
             <Text>{service.avg_rating}</Text>
+            <RenderHTML source={{
+                'html':service.description
+            }}/>
         </ScrollView>
     )
 }

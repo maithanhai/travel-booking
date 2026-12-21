@@ -1,4 +1,4 @@
-import { PaperProvider } from 'react-native-paper';
+import { Icon, PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MyUserContext } from './configs/Contexts';
 import { NavigationContainer } from '@react-navigation/native';
@@ -22,9 +22,32 @@ const MainTabs = () =>{
     <Tab.Navigator initialRouteName="homeStack" screenOptions={{
       headerShown: false
     }}>
-      <Tab.Screen name="homeStack" component={HomeStackNavigation} options={{title:"Trang chủ"}} />
-      <Tab.Screen name="myBookingStack" component={MyBookingStackNavigation} options={{title:"Đơn đặt của tôi"}} />
-      <Tab.Screen name="accountStack" component={AccountStackNavigation} options={{title:"Tài khoản"}} />
+      <Tab.Screen 
+        name="homeStack" 
+        component={HomeStackNavigation} 
+        options={{
+          title: "Trang chủ",
+          tabBarIcon: ({color}) => (
+            <Icon source="home" size={26} color={color}/>
+          ),
+        }} 
+      />
+      <Tab.Screen 
+        name="myBookingStack" 
+        component={MyBookingStackNavigation} 
+        options={{
+          title:"Đơn đặt của tôi",
+          tabBarIcon:({color})=>(
+            <Icon source='cart' size={26} color={color}/>
+          )}} />
+      <Tab.Screen 
+        name="accountStack" 
+        component={AccountStackNavigation} 
+        options={{
+          title:"Tài khoản",
+          tabBarIcon:({color})=>(
+            <Icon source='account' size={26} color={color}/>
+          )}} />
     </Tab.Navigator>
   )
 }
@@ -34,10 +57,38 @@ const ProviderTabs = () =>{
     <Tab.Navigator initialRouteName="servicesStack" screenOptions={{
       headerShown: false
     }}>
-      <Tab.Screen name="servicesStack" component={MyServicesNavigation} options={{title:"Dịch vụ"}} />
-      <Tab.Screen name="bookingsStack" component={BookingsStackNavigation} options={{title:"Đơn đặt"}} />
-      <Tab.Screen name="statsStack" component={Stats} options={{title:"Thống kê"}} />
-      <Tab.Screen name="accountStack" component={AccountStackNavigation} options={{title:"Tài khoản"}} />
+      <Tab.Screen 
+        name="servicesStack" 
+        component={MyServicesNavigation} 
+        options={{
+          title:"Dịch vụ",
+          tabBarIcon:({color})=>(
+            <Icon source='home' size={26} color={color}/>
+          )}} />
+      <Tab.Screen 
+        name="bookingsStack" 
+        component={BookingsStackNavigation} 
+        options={{
+          title:"Đơn đặt",
+          tabBarIcon:({color})=>(
+            <Icon source='cart' size={26} color={color}/>
+          )}} />
+      <Tab.Screen 
+        name="statsStack" 
+        component={Stats} 
+        options={{
+          title:"Thống kê",
+          tabBarIcon:({color})=>(
+            <Icon source='chart-bar' size={26} color={color}/>
+          )}} />
+      <Tab.Screen 
+        name="accountStack" 
+        component={AccountStackNavigation} 
+        options={{
+          title:"Tài khoản",
+          tabBarIcon:({color})=>(
+            <Icon source='account' size={26} color={color}/>
+          )}} />
     </Tab.Navigator>
   )
 }
