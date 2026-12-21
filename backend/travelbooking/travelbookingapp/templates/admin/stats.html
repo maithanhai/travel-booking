@@ -67,7 +67,7 @@
         dataBooking[{{ item.created_date__month }} - 1] = {{ item.total_bookings }};
     {%endfor%}
     {%for item in monthly_revenue%}
-        dataRevenue[{{ item.updated_date__month }} - 1] = {{ item.sum_revenue }};
+        dataRevenue[{{ item.paid_date__month }} - 1] = {{ item.sum_revenue }};
     {%endfor%}
     const months = [{%for m in months%}"Tháng {{m}}",{%endfor%}];
 

@@ -83,10 +83,12 @@ class Payment(BaseModel):
     class Status(models.TextChoices):
         PENDING = 'PENDING', 'Chưa thanh toán'
         SUCCESS = 'SUCCESS', 'Đã thanh toán'
+        CANCELLED = 'CANCELLED', 'Đã hủy'
     booking = models.OneToOneField(Booking, on_delete=models.PROTECT)
     amount = models.DecimalField(max_digits=11, decimal_places=0)
     payment_method = models.CharField(max_length=20, choices=Method)
     status = models.CharField(max_length=20, choices=Status, default=Status.PENDING)
+    paid_date = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f'Mã đơn thanh toán #{self.pk}'

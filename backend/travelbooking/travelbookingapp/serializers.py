@@ -4,7 +4,7 @@ from oauth2_provider.views import TokenView
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 
-from travelbookingapp.models import User, Category, Service, Booking
+from travelbookingapp.models import User, Category, Service, Booking, Payment
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -129,5 +129,23 @@ class BookingSerializer(serializers.ModelSerializer):
             "customer", "customer_name", "quantity", "unit_price", "total_price",
             "contact_name", "contact_phone", "check_in_date", "created_date",
             "status", "status_display",
+        )
+        read_only_fields = fields
+
+class PaymentCreateSerializer(serializers.Serializer):
+    booking = serializers.IntegerField(min_value=1)
+    payment_method = serializers.ChoiceField(choices=[Payment.Method.CASH])
+
+class PaymentSerializer(serializers.ModelSerializer):
+    service_name = serializers.CharField(source='booking.service.name', read_only=True)
+    customer_name = serializers.CharField(source='booking.customer.get_full_name', read_only=True)
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+    payment_method_display = serializers.CharField(source='get_payment_method_display', read_only=True)
+
+    class Meta:
+        model = Payment
+        fields = (
+            "id", "booking", "service_name", "customer_name", "amount", "payment_method", "payment_method_display",
+            "status", "status_display", "created_date", "paid_date"
         )
         read_only_fields = fields

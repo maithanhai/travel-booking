@@ -10,3 +10,6 @@ class ReviewPaginator(PageNumberPagination):
 
 class BookingPaginator(PageNumberPagination):
     page_size = 10
+
+class PaymentPaginator(PageNumberPagination):
+    page_size = 10
