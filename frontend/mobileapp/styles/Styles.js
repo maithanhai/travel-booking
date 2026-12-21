@@ -93,6 +93,7 @@ export default StyleSheet.create({
         flex: 1,
         justifyContent: "center",
         padding: 20,
+        backgroundColor:'rgba(0, 0, 0, 0.5)'
     },
     filterContent: {
         maxHeight: "85%",
@@ -134,7 +135,7 @@ export default StyleSheet.create({
     },
     filterPlaceholder: {
         flex: 1,
-        color: "#666",
+        color: "gray",
         fontSize: 16,
     },
     filterRow: {
@@ -193,7 +194,6 @@ export default StyleSheet.create({
         flex: 1,
         fontSize: 14,
         fontWeight: "600",
-        color: "#1f2937",
     },
     compareBarActions: {
         flexDirection: "row",
@@ -216,4 +216,114 @@ export default StyleSheet.create({
         color: "#666",
         lineHeight: 22,
     },
+    // Compare screen
+    compareContent: {
+        paddingHorizontal: 16,
+        paddingTop: 16,
+        paddingBottom: 24,
+    },
+    compareRow: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        gap: 16,
+    },
+    compareColumn: {
+        flex: 1,
+        minWidth: 0,
+    },
+    compareImagePlaceholder: {
+        aspectRatio: 4 / 3,
+        backgroundColor: "white",
+        borderRadius: 10,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    compareImage: {
+        width: "100%",
+        aspectRatio: 4 / 3,
+        borderRadius: 10,
+    },
+    compareName: {
+        marginTop: 10,
+        minHeight: 60,
+        lineHeight: 20,
+        fontWeight: "700",
+    },
+    compareLabel: {
+        fontSize: 13,
+        fontWeight: "600",
+        marginBottom: 8,
+    },
+    compareValue: {
+        fontSize: 14,
+        lineHeight: 21,
+    },
+    comparePrice: {
+        fontSize: 16,
+        lineHeight: 23,
+        fontWeight: "700",
+        color: "green",
+    },
+    compareDivider: {
+        marginVertical: 16,
+    },
+    compareActions: {
+        marginTop: 24,
+    },
+    compareDetailButton: {
+        borderRadius: 10,
+    },
+    //detail service
+    detailField: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        gap: 12,
+        paddingVertical: 10,
+    },
+    detailFieldContent: {
+        flex: 1,
+        minWidth: 0,
+    },
+    detailFieldLabel: {
+        fontSize: 12,
+        marginBottom: 4,
+    },
+    detailFieldValue: {
+        fontSize: 14,
+        lineHeight: 21,
+    },
+    detailContainer: {
+        flex: 1,
+        backgroundColor: "white",
+    },
+    detailContent: {
+        padding: 16,
+        paddingBottom: 32,
+    },
+    detailImage: {
+        width: "100%",
+        aspectRatio: 4 / 3,
+        borderRadius: 10,
+        marginBottom: 20,
+    },
+    detailName: {
+        fontSize: 22,
+        lineHeight: 30,
+        fontWeight: "700",
+        marginBottom: 8,
+    },
+    detailPrice: {
+        fontSize: 20,
+        lineHeight: 28,
+        fontWeight: "700",
+        color: "green",
+        marginBottom: 16,
+    },
+    detailSectionTitle: {
+        fontSize: 17,
+        lineHeight: 24,
+        fontWeight: "700",
+        marginTop: 20,
+        marginBottom: 8,
+    }
 })
