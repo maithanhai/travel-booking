@@ -118,7 +118,6 @@ const Home = () =>{
     return (
         <View style={Styles.container}>
             <Searchbar placeholder="Tìm kiểm tên dịch vụ ..." onChangeText={text=>{setQ(text)}} value={q} />
-            
             <ScrollView horizontal 
                 showsHorizontalScrollIndicator={false} 
                 style={{ flexGrow: 0, flexShrink: 0 }}
@@ -126,14 +125,14 @@ const Home = () =>{
                 <Chip 
                     style={Styles.margin}
                     selected={cateId===null}
-                    onPress={()=>setCateId(null)}>Tất cả
+                    onPress={()=>(setCateId(null),setCompareServices([]))}>Tất cả
                 </Chip>
                 {categories.map(c=>(
                     <Chip 
                         key={c.id} 
                         style={Styles.margin} 
                         selected={cateId===c.id} 
-                        onPress={()=>{setCateId(c.id)}} >{c.name}
+                        onPress={()=>{setCateId(c.id),setCompareServices([])}} >{c.name}
                     </Chip>
                 ))}
             </ScrollView>
