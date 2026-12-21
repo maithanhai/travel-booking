@@ -7,6 +7,7 @@ import MyIndicator from "../../components/MyIndicator";
 import ServiceItem from "../../components/ServiceItem";
 import { useNavigation } from "@react-navigation/native";
 import ServiceFilterModal from "../../components/ServiceFilterModal";
+import EmptyState from "../../components/EmptyState";
 
 const Home = () =>{
     const [categories, setCategories] = useState([]);
@@ -63,18 +64,23 @@ const Home = () =>{
     const loadServices = async ()=>{
         try {
             setLoading(true);
-            const res = await Apis.get(API_ENDPOINTS.services, {
-                params: {
-                    page,
-                    q,
-                    category_id: cateId,
-                    location:filters.location,
-                    departure:filters.departure,
-                    min_price: filters.min_price,
-                    max_price:filters.max_price,
-                    ordering:ordering
-                },
-            });
+            let url = `${API_ENDPOINTS.services}?page=${page}`;
+            if (q)
+                url += `&q=${q}`;
+            if (cateId !== null)
+                url += `&category_id=${cateId}`;
+            if (filters.location!=="")
+                url += `&location=${filters.location}`;
+            if (filters.departure!=="")
+                url += `&departure=${filters.departure}`;
+            if (filters.min_price !== "")
+                url += `&min_price=${filters.min_price}`;
+            if (filters.max_price !== "")
+                url += `&max_price=${filters.max_price}`;
+            if (ordering!=="")
+                url += `&ordering=${ordering}`;
+            console.info(url)
+            const res = await Apis.get(url);
             setHasNext(res.data.next !== null);
             setServices(prev =>
                 page === 1 ? res.data.results : [...prev, ...res.data.results]
@@ -185,12 +191,15 @@ const Home = () =>{
                     setPage(1);
                     setFilters(values);
                     setFilterVisible(false);
+                    setCompareServices([])
                 }}
             />
-            <FlatList style={Styles.padding}
+            <FlatList
+                style={{paddingHorizontal:10}}
                 extraData={compareServices}
                 ListHeaderComponent={loading&&<MyIndicator size={36} style={{paddingVertical:24}}/>}
                 ListFooterComponent={loading&&page>1?<MyIndicator size={28} style={{paddingVertical:20}}/>:null} 
+                ListEmptyComponent={!loading?(<EmptyState message="Không có dịch vụ phù hợp"/>):null}
                 onEndReached={loadMore} 
                 data={services}
                 renderItem={({item})=><ServiceItem 
@@ -202,7 +211,6 @@ const Home = () =>{
             {compareServices.length > 0 && (
                 <View style={Styles.compareBar}>
                     <Text style={Styles.compareBarLabel}>Đã chọn {compareServices.length}/2</Text>
-
                     <View style={Styles.compareBarActions}>
                         <Button
                             mode="text"
@@ -210,11 +218,11 @@ const Home = () =>{
                         >
                             Hủy
                         </Button>
-
                         <Button
                             mode="contained"
                             disabled={compareServices.length !== 2}
                             style={Styles.compareBarButton}
+                            onPress={()=>nav.navigate("compareService",{compareServices:compareServices})}
                         >
                             So sánh
                         </Button>

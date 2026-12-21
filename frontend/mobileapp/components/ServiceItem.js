@@ -15,8 +15,8 @@ const ServiceItem = ({service, onPress, selected, onToggleCompare})=>{
                 <View style={Styles.cardCheckbox}>
                     <Checkbox.Android
                         status={selected?"checked":"unchecked"}
-                        onPress={event=>{
-                            event.stopPropagation();
+                        onPress={e=>{
+                            e.stopPropagation();
                             onToggleCompare();
                         }}
                     />
