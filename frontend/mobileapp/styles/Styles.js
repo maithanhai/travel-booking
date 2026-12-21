@@ -203,4 +203,17 @@ export default StyleSheet.create({
     compareBarButton: {
         borderRadius: 10,
     },
+    //empty state
+    emptyState: {
+        alignItems: "center",
+        justifyContent: "center",
+        paddingVertical: 40,
+        paddingHorizontal: 24,
+        gap: 12,
+    },
+    emptyStateMessage: {
+        textAlign: "center",
+        color: "#666",
+        lineHeight: 22,
+    },
 })
