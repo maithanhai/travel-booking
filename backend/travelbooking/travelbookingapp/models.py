@@ -93,6 +93,23 @@ class Payment(BaseModel):
     def __str__(self):
         return f'Mã đơn thanh toán #{self.pk}'
 
+class PaymentAttempt(BaseModel):
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Chờ kết quả"
+        SUCCESS = "SUCCESS", "Thành công"
+        FAILED = "FAILED", "Thất bại"
+
+    payment = models.ForeignKey(Payment,on_delete=models.PROTECT,related_name="attempts")
+    order_id = models.CharField(max_length=64, unique=True)
+    request_id = models.CharField(max_length=50, unique=True)
+    gateway_transaction_id = models.CharField(
+        max_length=64, null=True, blank=True, unique=True
+    )
+    pay_url = models.URLField(max_length=2048, blank=True)
+    status = models.CharField(
+        max_length=20, choices=Status, default=Status.PENDING
+    )
+
 class Review(BaseModel):
     customer = models.ForeignKey(User, on_delete=models.PROTECT)
     service = models.ForeignKey(Service, on_delete=models.PROTECT)

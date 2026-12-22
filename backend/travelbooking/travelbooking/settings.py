@@ -11,15 +11,22 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+import os
 
 from django.conf.global_settings import AUTH_USER_MODEL, MEDIA_ROOT
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
 MEDIA_ROOT = '%s/travelbookingapp/static/' % BASE_DIR
 
 CKEDITOR_UPLOAD_PATH = "ckeditors/services/"
-
+MOMO_CREATE_URL = "https://test-payment.momo.vn/v2/gateway/api/create"
+MOMO_PARTNER_CODE = os.getenv("MOMO_PARTNER_CODE")
+MOMO_ACCESS_KEY = os.getenv("MOMO_ACCESS_KEY")
+MOMO_SECRET_KEY = os.getenv("MOMO_SECRET_KEY")
+MOMO_REDIRECT_URL = os.getenv("MOMO_REDIRECT_URL")
+MOMO_IPN_URL = os.getenv("MOMO_IPN_URL")
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 

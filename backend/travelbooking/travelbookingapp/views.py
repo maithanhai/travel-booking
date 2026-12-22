@@ -1,5 +1,6 @@
 from gc import get_objects
 from datetime import date, datetime
+from uuid import uuid4
 
 from django.db import transaction
 from django.db.models import Avg, F, ProtectedError
@@ -9,9 +10,12 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
+from django.conf import settings
 from travelbookingapp import serializers, paginators, perms
-from travelbookingapp.models import User, Category, Service, Booking, Payment
+from travelbookingapp.models import User, Category, Service, Booking, Payment, PaymentAttempt
 from travelbookingapp.serializers import UserSerializer
+from travelbookingapp.momo_client import create_checkout, verify_ipn_signature, MoMoGatewayError
+from requests.exceptions import RequestException
 
 
 # Create your views here.
@@ -182,6 +186,12 @@ class BookingViewSet(viewsets.ViewSet, generics.ListAPIView, generics.RetrieveAP
         if payment is not None and payment.status == Payment.Status.SUCCESS:
             raise ValidationError({"status": "Không thể hủy đơn đã thanh toán."})
 
+        if payment is not None and payment.payment_method == Payment.Method.MOMO:
+            has_pending_attempt = payment.attempts.select_for_update().filter(status=PaymentAttempt.Status.PENDING).exists()
+
+            if has_pending_attempt:
+                raise ValidationError({"payment": "Giao dịch MoMo đang chờ kết quả, chưa thể hủy đơn."})
+
         service = Service.objects.select_for_update().get(pk=booking.service_id)
         if booking.check_in_date is not None:
             today = date.today()
@@ -252,6 +262,136 @@ class ProviderBookingViewSet(viewsets.ViewSet, generics.ListAPIView, generics.Re
             service.save(update_fields=["available_quantity", "updated_date"])
         return Response(self.get_serializer(booking).data,status.HTTP_200_OK)
 
+@transaction.atomic
+def prepare_momo_attempt(*, booking_id, customer_id):
+    try:
+        booking = Booking.objects.select_for_update().get(pk=booking_id,customer_id=customer_id)
+    except Booking.DoesNotExist:
+        raise NotFound("Không tìm thấy đơn đặt.") from None
+
+    if booking.status != Booking.Status.PENDING:
+        raise ValidationError({"booking": "Đơn không còn chờ thanh toán."})
+
+    if booking.total_price <= 0:
+        raise ValidationError({"booking": "Đơn này không cần thanh toán."})
+
+    payment = (Payment.objects.select_for_update().filter(booking_id=booking.pk).first())
+
+    if payment is None:
+        payment = Payment.objects.create(
+            booking=booking,
+            amount=booking.total_price,
+            payment_method=Payment.Method.MOMO,
+        )
+    elif (payment.payment_method != Payment.Method.MOMO
+        or payment.status != Payment.Status.PENDING
+    ):
+        raise ValidationError({"booking": "Đơn đã có giao dịch không thể dùng lại."})
+
+    attempt = payment.attempts.select_for_update().filter(status=PaymentAttempt.Status.PENDING).first()
+
+    if attempt is not None:
+        return attempt
+
+    return PaymentAttempt.objects.create(
+        payment=payment,
+        order_id=uuid4().hex,
+        request_id=uuid4().hex,
+    )
+
+def start_momo_checkout(*, booking_id, customer_id, redirect_url, ipn_url):
+    attempt = prepare_momo_attempt(
+        booking_id=booking_id,
+        customer_id=customer_id,
+    )
+
+    if attempt.pay_url:
+        return attempt
+
+    pay_url = create_checkout(
+        order_id=attempt.order_id,
+        request_id=attempt.request_id,
+        amount=int(attempt.payment.amount),
+        redirect_url=redirect_url,
+        ipn_url=ipn_url,
+    )
+
+    attempt.pay_url = pay_url
+    attempt.save(update_fields=["pay_url", "updated_date"])
+    return attempt
+
+def apply_momo_ipn(payload):
+    if not verify_ipn_signature(payload):
+        raise ValidationError({"signature": "Chữ ký MoMo không hợp lệ."})
+
+    if payload["partnerCode"] != settings.MOMO_PARTNER_CODE:
+        raise ValidationError({"partnerCode": "Mã đối tác không khớp."})
+
+    result_code = payload["resultCode"]
+    if type(result_code) is not int:
+        raise ValidationError({"resultCode": "Mã kết quả MoMo không hợp lệ."})
+
+    trans_id = payload["transId"]
+    if result_code == 0 and (type(trans_id) is not int or trans_id <= 0):
+        raise ValidationError({"transId": "Mã giao dịch MoMo không hợp lệ."})
+
+    ref = PaymentAttempt.objects.filter(order_id=payload["orderId"]).values(
+        "pk", "payment_id", "payment__booking_id"
+    ).first()
+    if ref is None:
+        raise NotFound("Không tìm thấy lần thanh toán.")
+
+    with transaction.atomic():
+        booking = Booking.objects.select_for_update().get(pk=ref["payment__booking_id"])
+        payment = Payment.objects.select_for_update().get(pk=ref["payment_id"])
+        attempt = PaymentAttempt.objects.select_for_update().get(pk=ref["pk"])
+
+        if payment.payment_method != Payment.Method.MOMO:
+            raise ValidationError({"payment": "Đây không phải giao dịch MoMo."})
+
+        if attempt.request_id != payload["requestId"]:
+            raise ValidationError({"requestId": "Mã yêu cầu không khớp."})
+
+        if payload["amount"] != payment.amount:
+            raise ValidationError({"amount": "Số tiền không khớp."})
+
+        if result_code != 0:
+            if (result_code == 1006
+                    and attempt.status == PaymentAttempt.Status.PENDING
+                    and payment.status == Payment.Status.PENDING
+                    and booking.status == Booking.Status.PENDING
+            ):
+                attempt.status = PaymentAttempt.Status.FAILED
+                attempt.save(update_fields=["status", "updated_date"])
+
+            return attempt
+
+        if (attempt.status == PaymentAttempt.Status.SUCCESS
+            and attempt.gateway_transaction_id == str(trans_id)
+            and payment.status == Payment.Status.SUCCESS
+            and booking.status in (Booking.Status.CONFIRMED, Booking.Status.COMPLETED)
+        ):
+            return attempt
+
+        if (attempt.status != PaymentAttempt.Status.PENDING
+            or payment.status != Payment.Status.PENDING
+            or booking.status != Booking.Status.PENDING
+        ):
+            raise ValidationError({"status": "Đơn hoặc giao dịch không còn chờ thanh toán."})
+
+        attempt.status = PaymentAttempt.Status.SUCCESS
+        attempt.gateway_transaction_id = str(trans_id)
+        attempt.save(update_fields=["status", "gateway_transaction_id", "updated_date"])
+
+        payment.status = Payment.Status.SUCCESS
+        payment.paid_date = datetime.now()
+        payment.save(update_fields=["status", "paid_date", "updated_date"])
+
+        booking.status = Booking.Status.CONFIRMED
+        booking.save(update_fields=["status", "updated_date"])
+
+    return attempt
+
 class PaymentViewSet(viewsets.ViewSet, generics.ListAPIView, generics.RetrieveAPIView):
     serializer_class = serializers.PaymentSerializer
     pagination_class = paginators.PaymentPaginator
@@ -279,6 +419,27 @@ class PaymentViewSet(viewsets.ViewSet, generics.ListAPIView, generics.RetrieveAP
         serializer = serializers.PaymentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+
+        if data["payment_method"] == Payment.Method.MOMO:
+            if not all((settings.MOMO_PARTNER_CODE,
+                        settings.MOMO_ACCESS_KEY,
+                        settings.MOMO_SECRET_KEY,
+                        settings.MOMO_REDIRECT_URL,
+                        settings.MOMO_IPN_URL)):
+                return Response({"detail": "MoMo Sandbox chưa được cấu hình đầy đủ."},
+                                status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+            try:
+                attempt = start_momo_checkout(booking_id=data["booking"],
+                                            customer_id=request.user.pk,
+                                            redirect_url=settings.MOMO_REDIRECT_URL,
+                                            ipn_url=settings.MOMO_IPN_URL)
+            except (RequestException, MoMoGatewayError):
+                return Response({"detail": "Chưa lấy được link MoMo. Hãy thử lại trên cùng đơn đặt."},
+                                status=status.HTTP_502_BAD_GATEWAY)
+
+            result = self.get_serializer(attempt.payment).data
+            return Response({**result, "pay_url": attempt.pay_url}, status=status.HTTP_200_OK)
 
         with transaction.atomic():
             try:
@@ -308,6 +469,15 @@ class PaymentViewSet(viewsets.ViewSet, generics.ListAPIView, generics.RetrieveAP
             else:
                 raise ValidationError({"booking": "Đơn này đã có giao dịch!"})
         return Response(serializers.PaymentSerializer(payment).data,response_status)
+
+    @action(detail=False, methods=["post"], url_path="momo/ipn", authentication_classes=[],
+        permission_classes=[permissions.AllowAny], parser_classes=[parsers.JSONParser])
+    def momo_ipn(self, request):
+        if not isinstance(request.data, dict):
+            raise ValidationError({"detail": "IPN phải là một JSON object."})
+
+        apply_momo_ipn(request.data)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 class ProviderPaymentViewSet(viewsets.ViewSet, generics.ListAPIView, generics.RetrieveAPIView):
     serializer_class = serializers.PaymentSerializer

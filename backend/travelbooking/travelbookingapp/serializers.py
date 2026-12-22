@@ -134,7 +134,7 @@ class BookingSerializer(serializers.ModelSerializer):
 
 class PaymentCreateSerializer(serializers.Serializer):
     booking = serializers.IntegerField(min_value=1)
-    payment_method = serializers.ChoiceField(choices=[Payment.Method.CASH])
+    payment_method = serializers.ChoiceField(choices=[Payment.Method.CASH, Payment.Method.MOMO])
 
 class PaymentSerializer(serializers.ModelSerializer):
     service_name = serializers.CharField(source='booking.service.name', read_only=True)
