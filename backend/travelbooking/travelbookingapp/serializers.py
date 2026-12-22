@@ -50,6 +50,11 @@ class UserSerializer(serializers.ModelSerializer):
         if password is not None:
             instance.set_password(password)
         return super().update(instance,validated_data)
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.avatar:
+            data['avatar'] = instance.avatar.url
+        return data
 
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
@@ -57,14 +62,14 @@ class CategorySerializer(serializers.ModelSerializer):
         fields = ('id', 'name','booking_type','description')
 
 class ServiceSerializer(serializers.ModelSerializer):
-    active = serializers.BooleanField(default=True)
     avg_rating = serializers.FloatField(read_only=True,allow_null=True)
+    booking_type = serializers.CharField(source='category.booking_type',read_only=True)
     class Meta:
         model = Service
         read_only_fields = ('id','provider','avg_rating', "available_quantity")
         fields = (
             "id", "name", "description", "image", "price","location", "departure_time",
-            "total_quantity","available_quantity", "provider", "category", "active",'avg_rating'
+            "total_quantity","available_quantity", "provider","booking_type", "category",'avg_rating'
         )
         extra_kwargs = {
             "price": {"min_value": 0},
@@ -89,6 +94,12 @@ class ServiceSerializer(serializers.ModelSerializer):
         if new_total < used_quantity:
             raise serializers.ValidationError({"total_quantity": "Tổng số chỗ không được thấp hơn số đã đặt."})
         return attrs
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.image:
+            data['image'] = instance.image.url
+        return data
 
 class BookingCreateSerializer(serializers.ModelSerializer):
     class Meta:
