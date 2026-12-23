@@ -2,7 +2,7 @@ from gc import get_objects
 from datetime import date, datetime
 
 from django.db import transaction
-from django.db.models import Avg, F, ProtectedError
+from django.db.models import Avg, F, ProtectedError, Q
 from django.db.models.aggregates import Sum, Count
 from rest_framework import viewsets, generics, permissions, parsers, status, filters
 from rest_framework.decorators import action
@@ -10,7 +10,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
 from travelbookingapp import serializers, paginators, perms
-from travelbookingapp.models import User, Category, Service, Booking, Payment
+from travelbookingapp.models import User, Category, Service, Booking, Payment, Review
 from travelbookingapp.serializers import UserSerializer
 
 
@@ -66,7 +66,27 @@ class ServiceViewSet(viewsets.ViewSet,generics.ListAPIView,generics.RetrieveAPIV
             queryset = queryset.filter(price__gte=min_price)
         elif min_price is None and max_price is not None:
             queryset = queryset.filter(price__lte=max_price)
-        return queryset.annotate(avg_rating=Avg('review__rating'))
+        return queryset.annotate(avg_rating=Avg('review__rating', filter=Q(review__active=True)),
+                                 review_count=Count("review", filter=Q(review__active=True)))
+
+    @action(methods=['get'], detail=True,  permission_classes=[permissions.AllowAny],
+            pagination_class=paginators.ReviewPaginator, serializer_class=serializers.ReviewSerializer)
+    def reviews(self, request, pk=None):
+        service = self.get_object()
+
+        params = serializers.ReviewFilterSerializer(data=request.query_params)
+        params.is_valid(raise_exception=True)
+
+        queryset = Review.objects.filter(service=service, active=True)
+        rating = params.validated_data.get('rating')
+        if rating is not None:
+            queryset = queryset.filter(rating=rating)
+
+        queryset = queryset.select_related("customer", "service").order_by("-created_date", "-id")
+
+        page = self.paginate_queryset(queryset)
+        serializer = self.get_serializer(page, many=True)
+        return self.get_paginated_response(serializer.data)
 
 class ProviderServiceViewSet(viewsets.ModelViewSet):
     queryset = Service.objects.all()
@@ -94,7 +114,8 @@ class ProviderServiceViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(location__icontains=location)
         if departure is not None:
             queryset = queryset.filter(departure_time__gte=departure)
-        return queryset.annotate(avg_rating=Avg('review__rating'))
+        return queryset.annotate(avg_rating=Avg('review__rating', filter=Q(review__active=True)),
+                                 review_count=Count("review", filter=Q(review__active=True)))
 
     def perform_destroy(self, instance):
         try:
@@ -203,6 +224,67 @@ class BookingViewSet(viewsets.ViewSet, generics.ListAPIView, generics.RetrieveAP
         service.save(update_fields=["available_quantity", "updated_date"])
 
         return Response(self.get_serializer(booking).data,status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'], serializer_class = serializers.ReviewWriteSerializer)
+    def review(self, request, pk=None):
+        booking = self.get_object()
+
+        if not booking.active or booking.status != Booking.Status.COMPLETED:
+            raise ValidationError({"booking": "Chỉ có thể đánh giá đơn đã hoàn thành và còn hiệu lực."})
+
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        review, created = Review.objects.get_or_create(
+            customer = booking.customer,
+            service = booking.service,
+            defaults = serializer.validated_data
+        )
+        if not created:
+            raise ValidationError({"detail": "Bạn đã đánh giá dịch vụ này."})
+        return Response(serializers.ReviewSerializer(review).data,status=status.HTTP_201_CREATED)
+
+class ReviewViewSet(viewsets.ViewSet, generics.ListAPIView, generics.RetrieveAPIView):
+    serializer_class = serializers.ReviewSerializer
+    permission_classes = [perms.IsReviewOwner]
+    pagination_class = paginators.ReviewPaginator
+
+    def get_queryset(self):
+        return Review.objects.filter(customer=self.request.user, active=True).select_related(
+            "customer", "service"
+        ).order_by("-created_date", "-id")
+
+    def partial_update(self, request, pk=None):
+        review = self.get_object()
+        serializer = serializers.ReviewWriteSerializer(instance=review, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        review = serializer.save()
+        return Response(self.get_serializer(review).data,status.HTTP_200_OK)
+
+    def destroy(self, request, pk=None):
+        review = self.get_object()
+        review.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+class ProviderReviewViewSet(viewsets.ViewSet, generics.ListAPIView):
+    serializer_class = serializers.ReviewSerializer
+    permission_classes = [perms.IsApprovedProvider]
+    pagination_class = paginators.ReviewPaginator
+
+    def get_queryset(self):
+        params = serializers.ProviderReviewFilterSerializer(data=self.request.query_params)
+        params.is_valid(raise_exception=True)
+        queryset = Review.objects.filter(service__provider=self.request.user, active=True)
+
+        service_id = params.validated_data.get("service_id")
+        if service_id is not None:
+            queryset = queryset.filter(service_id=service_id)
+
+        rating = params.validated_data.get("rating")
+        if rating is not None:
+            queryset = queryset.filter(rating=rating)
+
+        return queryset.select_related("customer", "service").order_by("-created_date", "-id")
 
 class ProviderBookingViewSet(viewsets.ViewSet, generics.ListAPIView, generics.RetrieveAPIView):
     serializer_class = serializers.BookingSerializer

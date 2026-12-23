@@ -96,10 +96,21 @@ class Payment(BaseModel):
 class Review(BaseModel):
     customer = models.ForeignKey(User, on_delete=models.PROTECT)
     service = models.ForeignKey(Service, on_delete=models.PROTECT)
-    rating = models.DecimalField(max_digits=1, decimal_places=0)
+    rating = models.DecimalField(
+        max_digits=1,
+        decimal_places=0,
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+    )
     comment = models.TextField()
 
     class Meta:
         unique_together = ('customer', 'service')
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(rating__gte=1, rating__lte=5),
+                name='review_rating_1_to_5',
+            ),
+        ]
+
     def __str__(self):
         return f"Review {self.rating} sao của {self.customer.username} cho dịch vụ {self.service.name}"
