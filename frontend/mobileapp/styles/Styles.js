@@ -325,5 +325,40 @@ export default StyleSheet.create({
         fontWeight: "700",
         marginTop: 20,
         marginBottom: 8,
+    },
+    loginContainer: {
+        flex: 1,
+        padding: 16,
+        gap: 12,
+    },
+    loginTitle:{
+        fontSize:30,
+        textAlign:"center"   
+    },
+    authRegisterLink: {
+        color: "green",
+        fontWeight: "700",
+    },
+    accountContainer: {
+        flex: 1,
+        padding: 16,
+        gap: 20,
+    },
+    accountHeader: {
+        alignItems: "center",
+        gap: 12,
+        paddingVertical: 16,
+    },
+    accountAvatar: {
+        width: 120,
+        height: 120,
+        borderRadius: "50%",
+    },
+    accountMenu: {
+        gap:12
+    },
+    accountMenuItem:{
+        backgroundColor:"white",
+        borderRadius:10
     }
 })

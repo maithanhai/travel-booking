@@ -13,6 +13,14 @@ import HistoryPayment from './screens/Account/HistoryPayment';
 import ChangePassword from './screens/Account/ChangePassword';
 import Account from './screens/Account/Account';
 import CompareService from './screens/Home/CompareService';
+import Login from './screens/Auth/Login';
+import Register from './screens/Auth/Register';
+import { useContext, useReducer } from 'react';
+import { ROLE } from './configs/Enums';
+import { MyUserReducer } from './reducers/UserReducer';
+import Stats from './screens/Stats/Stats';
+import ProviderBooking from './screens/ProviderBooking/ProviderBooking';
+import Service from './screens/Service/Service';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -54,28 +62,28 @@ const MainTabs = () =>{
 
 const ProviderTabs = () =>{
   return (
-    <Tab.Navigator initialRouteName="servicesStack" screenOptions={{
+    <Tab.Navigator initialRouteName="serviceStack" screenOptions={{
       headerShown: false
     }}>
       <Tab.Screen 
-        name="servicesStack" 
-        component={MyServicesNavigation} 
+        name="serviceStack" 
+        component={MyServiceStackNavigation} 
         options={{
           title:"Dịch vụ",
           tabBarIcon:({color})=>(
             <Icon source='home' size={26} color={color}/>
           )}} />
       <Tab.Screen 
-        name="bookingsStack" 
-        component={BookingsStackNavigation} 
+        name="bookingStack" 
+        component={BookingStackNavigation} 
         options={{
           title:"Đơn đặt",
           tabBarIcon:({color})=>(
             <Icon source='cart' size={26} color={color}/>
           )}} />
       <Tab.Screen 
-        name="statsStack" 
-        component={Stats} 
+        name="statStack" 
+        component={StatStackNavigation} 
         options={{
           title:"Thống kê",
           tabBarIcon:({color})=>(
@@ -117,17 +125,6 @@ const MyBookingStackNavigation = () => {
 }
 
 const AccountStackNavigation = () => {
-  // const [user,] = useContext(MyUserContext);
-
-  // if (user && user.role === ROLE.PROVIDER) {
-  //   return (
-  //   <Stack.Navigator>
-  //     <Stack.Screen name="profile" component={Profile} />
-  //     <Stack.Screen name="providerProfile" component={ProviderProfile} />
-  //     <Stack.Screen name="changePassword" component={ChangePassword} />
-  //   </Stack.Navigator>
-  //   )
-  // }
   return (
     <Stack.Navigator initialRouteName='account' screenOptions={{
       headerShown: false
@@ -136,28 +133,54 @@ const AccountStackNavigation = () => {
       <Stack.Screen name="profile" component={Profile} options={{headerShown: true, title:"Thông tin tài khoản"}} />
       <Stack.Screen name="historyPayments" component={HistoryPayment} options={{headerShown: true, title:"Lịch sử thanh toán"}} />
       <Stack.Screen name="changePassword" component={ChangePassword} options={{headerShown: true, title:"Đổi mật khẩu"}} />
+      <Stack.Screen name="login" component={Login} options={{headerShown: true, title:"Đăng nhập tài khoản"}} />
+      <Stack.Screen name="register" component={Register} options={{headerShown: true, title:"Đăng ký tài khoản"}} />
+    </Stack.Navigator>
+  )
+}
+
+const MyServiceStackNavigation=()=>{
+  return (
+    <Stack.Navigator>
+      <Stack.Screen name="service" component={Service}/>
+    </Stack.Navigator>
+  )
+}
+const BookingStackNavigation=()=>{
+  return (
+    <Stack.Navigator>
+      <Stack.Screen name="providerBooking" component={ProviderBooking}/>
+    </Stack.Navigator>
+  )
+}
+
+const StatStackNavigation=()=>{
+  return (
+    <Stack.Navigator>
+      <Stack.Screen name="stat" component={Stats}/>
     </Stack.Navigator>
   )
 }
 
 
 const RootNavigator = () => {
-  // const [user,] = useContext(MyUserContext);
-  // if (user && user.role === ROLE.PROVIDER) {
-  //   return <ProviderTabs />;
-  // }
+  const [user,] = useContext(MyUserContext);
+  if (user?.role === ROLE.PROVIDER) {
+    return <ProviderTabs />;
+  }
   return <MainTabs />;
 }
 
 export default function App() {
+  const [user,dispatch] = useReducer(MyUserReducer,null)
   return (
     <SafeAreaProvider>
       <PaperProvider>
-        {/* <MyUserContext.Provider value={[user, dispatchUser]}> */}
+        <MyUserContext.Provider value={[user, dispatch]}> 
           <NavigationContainer>
             <RootNavigator />
           </NavigationContainer>
-        {/* </MyUserContext.Provider> */}
+        </MyUserContext.Provider>
       </PaperProvider>
     </SafeAreaProvider>
   );
