@@ -7,6 +7,7 @@ import Styles from "../../styles/Styles";
 import EmptyState from "../../components/EmptyState";
 import { BOOKING_TYPE } from "../../configs/Enums";
 import { Icon } from "react-native-paper";
+import { useWindowDimensions } from "react-native";
 
 
 
@@ -14,6 +15,7 @@ const ServiceDetail = ({route}) =>{
     const serviceId = route.params.serviceId;
     const [service, setService] = useState(null)
     const [loading, setLoading] = useState(false)
+    const { width } = useWindowDimensions();
 
     const loadingService = async() =>{
         try {
@@ -113,6 +115,7 @@ const ServiceDetail = ({route}) =>{
             </Text>
 
             <RenderHTML
+                contentWidth={width-32}
                 source={{ 'html': service.description }}
             />
         </ScrollView>
