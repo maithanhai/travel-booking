@@ -11,6 +11,9 @@ python manage.py collectstatic --no-input
 echo "=== Thực thi migrate cơ sở dữ liệu ==="
 python manage.py migrate
 
+echo "=== CẢNH BÁO: Xóa toàn bộ dữ liệu, kể cả OAuth application/token ==="
+python manage.py flush --no-input
+
 echo "=== Tạo superuser (Admin) ==="
 export DJANGO_SUPERUSER_USERNAME=admin
 export DJANGO_SUPERUSER_EMAIL=admin@example.com
