@@ -5,8 +5,10 @@ export PYTHONIOENCODING=utf8
 echo "=== Cài đặt thư viện từ requirements.txt ==="
 pip install -r requirements.txt
 
+echo "=== Collecting static files ==="
+python manage.py collectstatic --no-input
+
 echo "=== Thực thi migrate cơ sở dữ liệu ==="
-python manage.py makemigrations
 python manage.py migrate
 
 echo "=== Tạo superuser (Admin) ==="
@@ -264,5 +266,4 @@ for service in services:
 print('=> Đã chèn và kiểm tra dữ liệu mẫu TravelBooking thành công!')
 EOF
 
-echo "=== Chạy server Django ==="
-python manage.py runserver
+echo "=== Hoàn tất chuẩn bị deploy ==="
