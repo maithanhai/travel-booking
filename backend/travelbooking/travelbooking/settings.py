@@ -115,7 +115,10 @@ DATABASES = {
         'USER': 'u_p55g6nxq4g',
         'PASSWORD': '67YxK4gOaY275WLRpBm170xlU8fEj8Za',
         'HOST': 'travelbookingdb-n2bmd6.db.enzonic.com',
-        'PORT': 3306
+        'PORT': 3306,
+        'OPTIONS': {
+            'ssl_mode': 'REQUIRED',
+        },
     }
 }
 
