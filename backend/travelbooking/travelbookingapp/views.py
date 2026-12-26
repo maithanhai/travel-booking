@@ -48,10 +48,10 @@ class ServiceViewSet(viewsets.ViewSet,generics.ListAPIView,generics.RetrieveAPIV
         #search params
         q = self.request.query_params.get('q', None)
         cate_id = self.request.query_params.get('category_id', None)
-        location = self.request.query_params.get('location', None)
-        departure = self.request.query_params.get('departure', None)
-        min_price = self.request.query_params.get('min_price', None)
-        max_price = self.request.query_params.get('max_price', None)
+        location = self.request.query_params.get('location', ) or None
+        departure = self.request.query_params.get('departure', None)or None
+        min_price = self.request.query_params.get('min_price', None)or None
+        max_price = self.request.query_params.get('max_price', None)or None
         if q is not None:
             queryset = queryset.filter(name__icontains=q)
         if cate_id is not None:

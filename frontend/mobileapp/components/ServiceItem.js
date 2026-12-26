@@ -37,11 +37,11 @@ const ServiceItem = ({service, onPress, selected, onToggleCompare})=>{
                         })}
                     </Text>
                 )}
-                <Text style={Styles.cardRating}>{service.avg_rating?`${service.avg_rating.toFixed(1)}/5` : 'Chưa có đánh giá'}</Text>
+                <Text style={Styles.cardRating}>Đánh giá: {service.avg_rating?`${service.avg_rating.toFixed(1)}/5` : 'chưa có'}</Text>
                 <Text style={Styles.cardPrice}>{
                     service.booking_type===BOOKING_TYPE.STAY 
-                        ? `Giá: ${service.price}đ/phòng` 
-                        : `Giá: ${service.price}đ/vé`
+                        ? `Giá: ${Number(service.price).toLocaleString("vi-VN")}đ/phòng` 
+                        : `Giá: ${Number(service.price).toLocaleString("vi-VN")}đ/vé`
                 }</Text>
                 <Text style={Styles.cardAvailability}>
                     {service.available_quantity>0
