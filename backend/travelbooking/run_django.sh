@@ -200,9 +200,16 @@ for i, service in enumerate(services):
     booking.full_clean()
     booking.save()
     paid = booking.status in (Booking.Status.CONFIRMED, Booking.Status.COMPLETED)
+    if paid:
+        payment_status = Payment.Status.SUCCESS
+    elif booking.status == Booking.Status.CANCELLED:
+        payment_status = Payment.Status.CANCELLED
+    else:
+        payment_status = Payment.Status.PENDING
     payment, _ = Payment.objects.get_or_create(booking=booking, defaults={
         'amount': booking.total_price, 'payment_method': [Payment.Method.MOMO, Payment.Method.CASH, Payment.Method.ZALOPAY, Payment.Method.PAYPAL, Payment.Method.STRIPE][i % 5],
-        'status': Payment.Status.SUCCESS if paid else Payment.Status.PENDING,
+        'status': payment_status,
+        'paid_date': now if paid else None,
     })
     payment.full_clean()
     if booking.status == Booking.Status.COMPLETED:

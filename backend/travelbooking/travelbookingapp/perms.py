@@ -23,3 +23,7 @@ class IsCustomer(permissions.IsAuthenticated):
 class IsBookingOwner(IsCustomer):
     def has_object_permission(self, request, view, obj):
         return obj.customer_id == request.user.pk
+
+class IsReviewOwner(IsCustomer):
+    def has_object_permission(self, request, view, obj):
+        return obj.customer_id == request.user.pk

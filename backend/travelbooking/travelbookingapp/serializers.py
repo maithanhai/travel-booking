@@ -4,7 +4,7 @@ from oauth2_provider.views import TokenView
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 
-from travelbookingapp.models import User, Category, Service, Booking
+from travelbookingapp.models import User, Category, Service, Booking, Payment, Review
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -63,13 +63,14 @@ class CategorySerializer(serializers.ModelSerializer):
 
 class ServiceSerializer(serializers.ModelSerializer):
     avg_rating = serializers.FloatField(read_only=True,allow_null=True)
+    review_count = serializers.IntegerField(read_only=True)
     booking_type = serializers.CharField(source='category.booking_type',read_only=True)
     class Meta:
         model = Service
         read_only_fields = ('id','provider','avg_rating', "available_quantity")
         fields = (
             "id", "name", "description", "image", "price","location", "departure_time",
-            "total_quantity","available_quantity", "provider","booking_type", "category",'avg_rating'
+            "total_quantity","available_quantity", "provider","booking_type", "category",'avg_rating', "review_count"
         )
         extra_kwargs = {
             "price": {"min_value": 0},
@@ -140,5 +141,57 @@ class BookingSerializer(serializers.ModelSerializer):
             "customer", "customer_name", "quantity", "unit_price", "total_price",
             "contact_name", "contact_phone", "check_in_date", "created_date",
             "status", "status_display",
+        )
+        read_only_fields = fields
+
+class PaymentCreateSerializer(serializers.Serializer):
+    booking = serializers.IntegerField(min_value=1)
+    payment_method = serializers.ChoiceField(choices=[Payment.Method.CASH])
+
+class PaymentSerializer(serializers.ModelSerializer):
+    service_name = serializers.CharField(source='booking.service.name', read_only=True)
+    customer_name = serializers.CharField(source='booking.customer.get_full_name', read_only=True)
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+    payment_method_display = serializers.CharField(source='get_payment_method_display', read_only=True)
+
+    class Meta:
+        model = Payment
+        fields = (
+            "id", "booking", "service_name", "customer_name", "amount", "payment_method", "payment_method_display",
+            "status", "status_display", "created_date", "paid_date"
+        )
+        read_only_fields = fields
+
+class ReviewWriteSerializer(serializers.ModelSerializer):
+    rating = serializers.IntegerField(min_value=1, max_value=5)
+    comment = serializers.CharField(allow_blank=False, trim_whitespace=True)
+
+    class Meta:
+        model = Review
+        fields = ("rating", "comment")
+
+class ReviewFilterSerializer(serializers.Serializer):
+    rating = serializers.IntegerField(min_value=1, max_value=5, required=False)
+
+class ProviderReviewFilterSerializer(ReviewFilterSerializer):
+    service_id = serializers.IntegerField(min_value=1, required=False)
+
+class ReviewSerializer(serializers.ModelSerializer):
+    service_name = serializers.CharField(source='service.name', read_only=True)
+    customer_name = serializers.CharField(source='customer.get_full_name', read_only=True)
+    customer_avatar = serializers.SerializerMethodField()
+    rating = serializers.IntegerField(read_only=True)
+
+    def get_customer_avatar(self, obj):
+        avatar = obj.customer.avatar
+        return avatar.url if avatar else None
+
+    class Meta:
+        model = Review
+        fields = (
+            "id", "service", "service_name",
+            "customer_name", "customer_avatar",
+            "rating", "comment",
+            "created_date", "updated_date"
         )
         read_only_fields = fields
