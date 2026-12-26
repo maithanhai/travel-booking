@@ -170,10 +170,7 @@ class ReviewWriteSerializer(serializers.ModelSerializer):
         model = Review
         fields = ("rating", "comment")
 
-class ReviewFilterSerializer(serializers.Serializer):
-    rating = serializers.IntegerField(min_value=1, max_value=5, required=False)
-
-class ProviderReviewFilterSerializer(ReviewFilterSerializer):
+class ProviderReviewFilterSerializer(serializers.Serializer):
     service_id = serializers.IntegerField(min_value=1, required=False)
 
 class ReviewSerializer(serializers.ModelSerializer):
