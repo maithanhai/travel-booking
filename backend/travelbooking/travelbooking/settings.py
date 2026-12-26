@@ -112,7 +112,7 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
         'NAME': 'main',
-        'USER': 'u_p55g6nxq4g',
+        'USER': 'u_p55g6nxq4g.travelbookingdb-n2bmd6',
         'PASSWORD': '67YxK4gOaY275WLRpBm170xlU8fEj8Za',
         'HOST': 'travelbookingdb-n2bmd6.db.enzonic.com',
         'PORT': 3306,
