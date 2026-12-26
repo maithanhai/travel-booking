@@ -72,18 +72,8 @@ class ServiceViewSet(viewsets.ViewSet,generics.ListAPIView,generics.RetrieveAPIV
     @action(methods=['get'], detail=True,  permission_classes=[permissions.AllowAny],
             pagination_class=paginators.ReviewPaginator, serializer_class=serializers.ReviewSerializer)
     def reviews(self, request, pk=None):
-        service = self.get_object()
-
-        params = serializers.ReviewFilterSerializer(data=request.query_params)
-        params.is_valid(raise_exception=True)
-
-        queryset = Review.objects.filter(service=service, active=True)
-        rating = params.validated_data.get('rating')
-        if rating is not None:
-            queryset = queryset.filter(rating=rating)
-
+        queryset = Review.objects.filter(service=self.get_object(), active=True)
         queryset = queryset.select_related("customer", "service").order_by("-created_date", "-id")
-
         page = self.paginate_queryset(queryset)
         serializer = self.get_serializer(page, many=True)
         return self.get_paginated_response(serializer.data)
@@ -248,7 +238,6 @@ class ReviewViewSet(viewsets.ViewSet, generics.ListAPIView, generics.RetrieveAPI
     serializer_class = serializers.ReviewSerializer
     permission_classes = [perms.IsReviewOwner]
     pagination_class = paginators.ReviewPaginator
-
     def get_queryset(self):
         return Review.objects.filter(customer=self.request.user, active=True).select_related(
             "customer", "service"
@@ -270,7 +259,6 @@ class ProviderReviewViewSet(viewsets.ViewSet, generics.ListAPIView):
     serializer_class = serializers.ReviewSerializer
     permission_classes = [perms.IsApprovedProvider]
     pagination_class = paginators.ReviewPaginator
-
     def get_queryset(self):
         params = serializers.ProviderReviewFilterSerializer(data=self.request.query_params)
         params.is_valid(raise_exception=True)
@@ -279,18 +267,12 @@ class ProviderReviewViewSet(viewsets.ViewSet, generics.ListAPIView):
         service_id = params.validated_data.get("service_id")
         if service_id is not None:
             queryset = queryset.filter(service_id=service_id)
-
-        rating = params.validated_data.get("rating")
-        if rating is not None:
-            queryset = queryset.filter(rating=rating)
-
         return queryset.select_related("customer", "service").order_by("-created_date", "-id")
 
 class ProviderBookingViewSet(viewsets.ViewSet, generics.ListAPIView, generics.RetrieveAPIView):
     serializer_class = serializers.BookingSerializer
     pagination_class = paginators.BookingPaginator
     permission_classes = [perms.IsApprovedProvider]
-
     def get_queryset(self):
         queryset = Booking.objects.filter(service__provider=self.request.user).select_related(
             "customer", "service").order_by("-created_date", "-id") # co the bo created_date
@@ -338,7 +320,6 @@ class PaymentViewSet(viewsets.ViewSet, generics.ListAPIView, generics.RetrieveAP
     serializer_class = serializers.PaymentSerializer
     pagination_class = paginators.PaymentPaginator
     permission_classes = [perms.IsCustomer]
-
     def get_queryset(self):
         queryset = Payment.objects.filter(booking__customer=self.request.user).select_related(
             "booking__service", "booking__customer").order_by("-created_date", "-id")
@@ -349,33 +330,22 @@ class PaymentViewSet(viewsets.ViewSet, generics.ListAPIView, generics.RetrieveAP
                 if payment_status not in Payment.Status.values:
                     raise ValidationError({"status": "Trạng thái thanh toán không hợp lệ."})
                 queryset = queryset.filter(status=payment_status)
-
-            payment_method = self.request.query_params.get("payment_method")
-            if payment_method is not None:
-                if payment_method not in Payment.Method.values:
-                    raise ValidationError({"payment_method": "Phương thức thanh toán không hợp lệ."})
-                queryset = queryset.filter(payment_method=payment_method)
         return queryset
 
     def create(self, request):
         serializer = serializers.PaymentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-
         with transaction.atomic():
             try:
                 booking = Booking.objects.select_for_update().get(pk=data["booking"], customer_id=request.user.pk)
             except Booking.DoesNotExist:
                 raise NotFound("Không tìm thấy đơn đặt!") from None
-
             if booking.status != Booking.Status.PENDING:
                 raise ValidationError({"booking": "Chỉ thanh toán đơn đang chờ thanh toán."})
-
             if booking.total_price <= 0:
                 raise ValidationError({"booking": "Đơn này không cần thanh toán tiền mặt."})
-
             payment = Payment.objects.select_for_update().filter(booking=booking).first()
-
             if payment is None:
                 payment = Payment.objects.create(
                     booking=booking,
@@ -395,11 +365,9 @@ class ProviderPaymentViewSet(viewsets.ViewSet, generics.ListAPIView, generics.Re
     serializer_class = serializers.PaymentSerializer
     pagination_class = paginators.PaymentPaginator
     permission_classes = [perms.IsApprovedProvider]
-
     def get_queryset(self):
         queryset = Payment.objects.filter(booking__service__provider=self.request.user).select_related(
             "booking__service", "booking__customer").order_by("-created_date", "-id")
-
         if self.action == "list":
             service_id = self.request.query_params.get("service_id")
             if service_id is not None:
@@ -414,12 +382,6 @@ class ProviderPaymentViewSet(viewsets.ViewSet, generics.ListAPIView, generics.Re
                 if payment_status not in Payment.Status.values:
                     raise ValidationError({"status": "Trạng thái thanh toán không hợp lệ."})
                 queryset = queryset.filter(status=payment_status)
-
-            payment_method = self.request.query_params.get("payment_method")
-            if payment_method is not None:
-                if payment_method not in Payment.Method.values:
-                    raise ValidationError({"payment_method": "Phương thức thanh toán không hợp lệ."})
-                queryset = queryset.filter(payment_method=payment_method)
 
         return queryset
     @action(detail=True, methods=["post"])
@@ -454,7 +416,6 @@ class ProviderPaymentViewSet(viewsets.ViewSet, generics.ListAPIView, generics.Re
 
                 booking.status = Booking.Status.CONFIRMED
                 booking.save(update_fields=["status", "updated_date"])
-
             return Response(self.get_serializer(payment).data, status=status.HTTP_200_OK)
 
 class ProviderStatsViewSet(viewsets.ViewSet):

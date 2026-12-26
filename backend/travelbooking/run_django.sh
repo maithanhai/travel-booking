@@ -174,6 +174,7 @@ for i, (category, provider, name, location, price) in enumerate(data):
 
 # 4. Bookings, Payments, Reviews
 # Mỗi đơn mẫu có contact_name riêng để chạy lại không tạo trùng.
+paid_index = 0
 for i, service in enumerate(services):
     customer = customers[i % len(customers)]
     status = statuses[i % len(statuses)]
@@ -190,33 +191,59 @@ for i, service in enumerate(services):
             check_in_date=check_in_date, status=status)
         booking.full_clean()
         booking.save()
-    if booking.status == Booking.Status.COMPLETED:
-        if service.category.booking_type == Category.BookingType.STAY:
-            if booking.check_in_date is None or booking.check_in_date > today:
-                booking.check_in_date = today - timedelta(days=7)
-        elif service.departure_time > now:
-            service.departure_time = now - timedelta(days=7)
-            service.save(update_fields=['departure_time', 'updated_date'])
-    booking.full_clean()
-    booking.save()
     paid = booking.status in (Booking.Status.CONFIRMED, Booking.Status.COMPLETED)
+    paid_date = None
+    booking_created = now
     if paid:
+        booking_created = now.replace(
+            month=1 + paid_index % now.month, day=1,
+            hour=0, minute=0, second=0, microsecond=0,
+        )
+        paid_date = min(booking_created + timedelta(hours=12), now)
+        paid_index += 1
         payment_status = Payment.Status.SUCCESS
     elif booking.status == Booking.Status.CANCELLED:
         payment_status = Payment.Status.CANCELLED
     else:
         payment_status = Payment.Status.PENDING
+
+    completed_at = min(paid_date + timedelta(days=1), now) if booking.status == Booking.Status.COMPLETED else None
+    if service.category.booking_type == Category.BookingType.STAY:
+        booking.check_in_date = timezone.localtime(completed_at).date() if completed_at else today + timedelta(days=7)
+    else:
+        service.departure_time = completed_at or now + timedelta(days=7+i)
+        service.save(update_fields=['departure_time', 'updated_date'])
+        booking.check_in_date = None
+
+    # Backdate cả các bản ghi liên quan, không chỉ riêng ngày thanh toán.
+    User.objects.filter(pk__in=[customer.pk, service.provider_id], date_joined__gt=booking_created).update(date_joined=booking_created)
+    Category.objects.filter(pk=service.category_id, created_date__gt=booking_created).update(created_date=booking_created)
+    Service.objects.filter(pk=service.pk, created_date__gt=booking_created).update(created_date=booking_created)
+    booking.total_price = booking.unit_price * booking.quantity
+    booking.full_clean()
+    booking.save()
+    booking_updated = completed_at or paid_date or now
+    Booking.objects.filter(pk=booking.pk).update(created_date=booking_created, updated_date=booking_updated)
+
     payment, _ = Payment.objects.get_or_create(booking=booking, defaults={
         'amount': booking.total_price, 'payment_method': [Payment.Method.MOMO, Payment.Method.CASH, Payment.Method.ZALOPAY, Payment.Method.PAYPAL, Payment.Method.STRIPE][i % 5],
         'status': payment_status,
-        'paid_date': now if paid else None,
+        'paid_date': paid_date,
     })
+    payment.amount = booking.total_price
+    payment.status = payment_status
+    payment.paid_date = paid_date
     payment.full_clean()
+    payment.save()
+    Payment.objects.filter(pk=payment.pk).update(
+        created_date=booking_created, updated_date=paid_date or now,
+    )
     if booking.status == Booking.Status.COMPLETED:
         review, _ = Review.objects.get_or_create(customer=customer, service=service, defaults={
             'rating': 4 + i % 2, 'comment': 'Dịch vụ tốt, trải nghiệm hài lòng.'
         })
         review.full_clean()
+        Review.objects.filter(pk=review.pk).update(created_date=completed_at, updated_date=completed_at)
 
 for category in (tour, hotel, transport):
     category.full_clean()

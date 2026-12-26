@@ -29,7 +29,7 @@ SECRET_KEY = 'django-insecure-00$-i6n5=lfsu=%8x%3_3(p_#@9z^1pkp%2-b(=vh+0*7l1i5&
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['192.168.1.52']
+ALLOWED_HOSTS = ['*']
 
 
 # Application definition
@@ -159,5 +159,5 @@ MAILERS = {
     },
 }
 
-CLIENT_ID='kYAUCHKT2lchAF529bFv69aOzm9OLrgmgRWvgBdh'
-CLIENT_SECRET='PSd9Vgdfg6eFBd3sPFC8PwYtxzyiSTF1jipbt8nMI2NbwGzOvts7vc1i58wUvfFoSnX4rzhRMlJ8XDRMm4fWFokZJ0O2FZp4k8R9fvNy1dyg1YlbXieWOojjNyOawEOU'
+CLIENT_ID='0yTFZmRD7ADWsAFNSE7hRD5OaeCLUU7YebsK6qTM'
+CLIENT_SECRET='wBXyP2tKxYy0i8lN2fUEZ3tPrRRq49ZLa6K7VoWD65HhD0mKaGJJOsa0fhZCV2Hp2AdFjX0XyO5JRlP3A1bQnA494lsGa7fyo705XArYKiri6FGrhsOzjjUtE2Q3QNeg'
