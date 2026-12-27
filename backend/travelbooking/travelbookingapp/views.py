@@ -30,7 +30,7 @@ class UserViewSet(viewsets.ViewSet, generics.CreateAPIView):
             serializer.is_valid(raise_exception=True)
             u = serializer.save()
         return Response(serializers.UserSerializer(u).data,status=status.HTTP_200_OK)
-    @action(method=['patch'],detail=False,url_path='change-password',permission_classes=[permissions.IsAuthenticated])
+    @action(methods=['patch'],detail=False,url_path='change-password',permission_classes=[permissions.IsAuthenticated])
     def change_password(self, request):
         serializer = serializers.ChangePasswordSerializer(data=request.data,instance=request.user)
         serializer.is_valid(raise_exception=True)
