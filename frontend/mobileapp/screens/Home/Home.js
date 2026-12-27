@@ -158,7 +158,7 @@ const Home = () =>{
                                 mode="outlined"
                                 style={Styles.serviceToolbarButton}
                                 contentStyle={Styles.serviceToolbarButtonContent}
-                                onPress={() => setSortVisible(true)}
+                                onPress={() => {setSortVisible(true),setPage(1)}}
                             >
                                 {ordering ? selectedSort.label : "Sắp xếp"}
                             </Button>

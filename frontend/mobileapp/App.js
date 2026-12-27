@@ -133,8 +133,8 @@ const AccountStackNavigation = () => {
       <Stack.Screen name="profile" component={Profile} options={{headerShown: true, title:"Thông tin tài khoản"}} />
       <Stack.Screen name="historyPayments" component={HistoryPayment} options={{headerShown: true, title:"Lịch sử thanh toán"}} />
       <Stack.Screen name="changePassword" component={ChangePassword} options={{headerShown: true, title:"Đổi mật khẩu"}} />
-      <Stack.Screen name="login" component={Login} options={{headerShown: true, title:"Đăng nhập tài khoản"}} />
-      <Stack.Screen name="register" component={Register} options={{headerShown: true, title:"Đăng ký tài khoản"}} />
+      <Stack.Screen name="login" component={Login} options={{headerShown: false, title:"Đăng nhập tài khoản"}} />
+      <Stack.Screen name="register" component={Register} options={{headerShown: false, title:"Đăng ký tài khoản"}} />
     </Stack.Navigator>
   )
 }

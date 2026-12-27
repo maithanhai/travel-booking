@@ -5,10 +5,11 @@ const BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 export const API_ENDPOINTS = {
     categories: '/categories/',
     services: '/services/',
-    serviceDetail: (serviceId)=>`/services/${serviceId}`,
+    serviceDetail: (serviceId)=>`/services/${serviceId}/`,
     login: `/o/token/`,
     logout:'/o/revoke_token/',
-    currentUser:'/users/current-user/'
+    currentUser:'/users/current-user/',
+    register:'/users/'
 }
 
 export default axios.create({
