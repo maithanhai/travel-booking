@@ -8,9 +8,12 @@ import Apis, { API_ENDPOINTS } from "../../configs/Apis"
 import { useNavigation } from "@react-navigation/native"
 import { ROLE } from "../../configs/Enums"
 import Login from "../Auth/Login"
+import { useState } from "react"
+import MyIndicator from "../../components/MyIndicator"
 
 const Account = () =>{
     const [user,dispatch] = useContext(MyUserContext)
+    const [loading, setLoading] = useState(false)
     const CLIENT_ID = process.env.EXPO_PUBLIC_CLIENT_ID
     const CLIENT_SECRET = process.env.EXPO_PUBLIC_CLIENT_SECRET
     const nav=useNavigation()
@@ -45,12 +48,13 @@ const Account = () =>{
         },
     ]
 
-    const handleLogout = () =>{
+    const handleLogout = async() =>{
         Alert.alert("Đăng xuất", "Bạn có chắc chắn đăng xuất?",[
             {text:"Hủy", style:"cancel"},{
                 text:"Đăng xuất",
                 onPress: async()=>{
                     try{
+                        setLoading(true)
                         const refreshToken = await AsyncStorage.getItem("refreshToken")
                         if (refreshToken){
                             await Apis.post(API_ENDPOINTS.logout,{
@@ -64,6 +68,7 @@ const Account = () =>{
                     } finally{
                         await AsyncStorage.multiRemove(["token","refreshToken"])
                         dispatch({type:"LOGOUT"})
+                        setLoading(false)
                     }
                 },
                 style:"destructive"
@@ -90,7 +95,9 @@ const Account = () =>{
                             titleStyle={info.iconLeft === "logout"? {color: "red"}: undefined}
                             left={props => (<List.Icon {...props} 
                                 icon={info.iconLeft} color={info.iconLeft === "logout"? "red": props.color}/>)}
-                            right={props => (<List.Icon {...props} icon="chevron-right" />)}
+                            right={props => loading&&info.iconLeft==='logout'
+                                ?<MyIndicator size='small'/>
+                                :<List.Icon {...props} icon="chevron-right" />}
                             onPress={info.onPress}
                         />
                     ))}

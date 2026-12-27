@@ -6,12 +6,14 @@ import Apis, { API_ENDPOINTS } from "../../configs/Apis"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import Styles from "../../styles/Styles"
 import { MyUserContext } from "../../configs/Contexts"
+import { ROLE } from "../../configs/Enums"
 
 const Login = ()=>{
-    const [auth, setAuth] = useState([])
+    const [auth, setAuth] = useState({})
     const [,dispatch] = useContext(MyUserContext)
     const [loading,setLoading] = useState(false)
     const [errMsg, setErrMsg] = useState()
+    const [visiblePassword, setVisiblePassword] = useState({});
     const nav = useNavigation()
     const CLIENT_ID = process.env.EXPO_PUBLIC_CLIENT_ID
     const CLIENT_SECRET = process.env.EXPO_PUBLIC_CLIENT_SECRET
@@ -20,6 +22,7 @@ const Login = ()=>{
         if (loading) return
         try {
             setLoading(true)
+            setErrMsg("");
             const tokenRes = await Apis.post(API_ENDPOINTS.login,{
                 grant_type:"password",
                 username:auth.username,
@@ -32,6 +35,11 @@ const Login = ()=>{
                     Authorization: `Bearer ${tokenRes.data.access_token}`
                 }
             })
+            const user = userRes.data
+            if (user.role===ROLE.PROVIDER&&!user.is_approved){
+                Alert.alert("Chờ phê duyệt","Tài khoản nhà cung cấp đang chờ phê duyệt")
+                return
+            }
             await AsyncStorage.multiSet([
                 ["token",tokenRes.data.access_token],
                 ["refreshToken",tokenRes.data.refresh_token]
@@ -44,6 +52,11 @@ const Login = ()=>{
                 } else {
                     Alert.alert("Đăng nhập thất bại", "Vui lòng thử lại.");
                 }
+            console.log("Login error:", {
+                status: ex.response?.status,
+                data: ex.response?.data,
+                message: ex.message,
+            })
         } finally{
             setLoading(false)
         }
@@ -63,13 +76,14 @@ const Login = ()=>{
                 mode="outlined"
                 label="Mật khẩu"
                 value={auth.password}
-                secureTextEntry
+                secureTextEntry={!visiblePassword.password}
                 onChangeText={text => setAuth(prev => ({ ...prev, password: text }))}
-                right={<TextInput.Icon icon="lock-outline" />}
+                right={<TextInput.Icon
+                    icon={visiblePassword.password ? 'eye-off' : 'eye'}
+                    onPress={() =>setVisiblePassword(prev => ({...prev,password: !prev.password}))}
+                />}
             />
-            {!!errMsg && (
-                <HelperText type="error" visible>{errMsg}</HelperText>
-            )}
+            {!!errMsg && (<HelperText type="error" visible>{errMsg}</HelperText>)}
             <Button  mode="contained" loading={loading} disabled={loading} onPress={login}>
                 Đăng nhập
             </Button>

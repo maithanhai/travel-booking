@@ -360,5 +360,35 @@ export default StyleSheet.create({
     accountMenuItem:{
         backgroundColor:"white",
         borderRadius:10
-    }
+    },
+    // register
+    registerContainer: {
+        flex: 1,
+        marginTop: 50,
+        paddingHorizontal: 20,
+    },
+    registerContent: {
+        paddingBottom: 48,
+        gap: 16,
+    },
+    registerRole: {
+        marginBottom: 8,
+    },
+    registerInfo: {
+        width: "100%",
+    },
+    registerPickImage: {
+        alignItems: "center",
+        justifyContent: "center",
+        flexDirection:'row'
+    },
+    registerAvatar: {
+        width: 100,
+        height: 100,
+        borderRadius: "50%",
+        alignSelf: "center",
+    },
+    registerButton: {
+        marginTop: 8,
+    },
 })
