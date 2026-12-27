@@ -27,6 +27,7 @@ import sys
 sys.stdout.reconfigure(encoding='utf-8')
 
 from datetime import timedelta
+from itertools import zip_longest
 from django.utils import timezone
 from django.contrib.auth.hashers import make_password
 from django.db.models import Sum
@@ -36,6 +37,7 @@ from django.contrib.auth import get_user_model
 User = get_user_model()
 now = timezone.now()
 today = timezone.localdate()
+service_start = now.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0) - timedelta(days=1)
 password = make_password('123456')
 avatar = 'image/upload/v1797213335/tour.jpg'
 
@@ -110,6 +112,7 @@ for name, booking_type, description in [
         'description': description,
     })
     category.booking_type = booking_type
+    category.created_date = min(category.created_date, service_start)
     category.full_clean()
     category.save()
     categories.append(category)
@@ -155,8 +158,18 @@ data = [
     (transport, providers[2], 'Vé xe TP.HCM - Phan Thiết', 'Phan Thiết', 220000),
     (transport, providers[2], 'Vé máy bay Hà Nội - Nha Trang', 'Nha Trang', 1650000),
 ]
+# Xen kẽ danh mục khi lưu, giữ chỉ số gốc để không đổi khách hàng/trạng thái/tổng tiền mẫu.
+category_rows = {category.pk: [] for category in categories}
+for i, row in enumerate(data):
+    category_rows[row[0].pk].append((i, row))
+mixed_rows = (
+    row
+    for batch in zip_longest(*category_rows.values())
+    for row in batch
+    if row is not None
+)
 services = []
-for i, (category, provider, name, location, price) in enumerate(data):
+for position, (i, (category, provider, name, location, price)) in enumerate(mixed_rows):
     booking_type = category.booking_type
     departure = None
     if booking_type == Category.BookingType.TRIP:
@@ -173,14 +186,16 @@ for i, (category, provider, name, location, price) in enumerate(data):
         service.departure_time = departure
     if str(service.image).startswith('https://res.cloudinary.com/esydshgf/'):
         service.image = images[category.pk]
+    service.created_date = service_start + timedelta(seconds=position)
+    User.objects.filter(pk=provider.pk, date_joined__gt=service.created_date).update(date_joined=service.created_date)
     service.full_clean()
     service.save()
-    services.append(service)
+    services.append((i, service))
 
 # 4. Bookings, Payments, Reviews
 # Mỗi đơn mẫu có contact_name riêng để chạy lại không tạo trùng.
 paid_index = 0
-for i, service in enumerate(services):
+for i, service in services:
     customer = customers[i % len(customers)]
     status = statuses[i % len(statuses)]
     quantity = 2
@@ -254,7 +269,7 @@ for category in (tour, hotel, transport):
     category.full_clean()
 # Tính lại từ các đơn hiện có để chạy lại không trừ/hoàn chỗ nhiều lần.
 # STAY hoàn thành đã trả phòng; TRIP hoàn thành vẫn tiêu thụ chỗ của chuyến.
-for service in services:
+for _, service in services:
     service.refresh_from_db()
     held_bookings = service.booking_set.exclude(status=Booking.Status.CANCELLED)
     if service.category.booking_type == Category.BookingType.STAY:
