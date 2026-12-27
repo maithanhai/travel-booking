@@ -56,11 +56,11 @@ class UserSerializer(serializers.ModelSerializer):
             data['avatar'] = instance.avatar.url
         return data
 
-class ChangePasswordSerializer(serializers.ModelSerializer):
+class ChangePasswordSerializer(serializers.Serializer):
     old_password = serializers.CharField(write_only=True, trim_whitespace=False)
     new_password = serializers.CharField(write_only=True, trim_whitespace=False)
     def validate(self, attrs):
-        user = self.context["request"].user
+        user = self.instance
         if not user.check_password(attrs["old_password"]):
             raise serializers.ValidationError({"old_password": "Mật khẩu hiện tại không chính xác."})
         return attrs
