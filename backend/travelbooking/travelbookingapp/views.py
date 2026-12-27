@@ -4,6 +4,7 @@ from datetime import date, datetime
 from django.db import transaction
 from django.db.models import Avg, F, ProtectedError, Q
 from django.db.models.aggregates import Sum, Count
+from django.views.generic import detail
 from rest_framework import viewsets, generics, permissions, parsers, status, filters
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, ValidationError
@@ -29,6 +30,12 @@ class UserViewSet(viewsets.ViewSet, generics.CreateAPIView):
             serializer.is_valid(raise_exception=True)
             u = serializer.save()
         return Response(serializers.UserSerializer(u).data,status=status.HTTP_200_OK)
+    @action(method=['patch'],detail=False,url_path='change-password',permission_classes=[permissions.IsAuthenticated])
+    def change_password(self, request):
+        serializer = serializers.ChangePasswordSerializer(data=request.data,instance=request.user)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response({'detail':'Đổi mật khẩu thành công'},status=status.HTTP_200_OK)
 
 class CategoryViewSet(viewsets.ViewSet, generics.ListAPIView):
     queryset = Category.objects.filter(active=True)
