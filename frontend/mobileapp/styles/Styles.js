@@ -383,8 +383,8 @@ export default StyleSheet.create({
         flexDirection:'row'
     },
     registerAvatar: {
-        width: 100,
-        height: 100,
+        width: 120,
+        height: 120,
         borderRadius: "50%",
         alignSelf: "center",
     },
