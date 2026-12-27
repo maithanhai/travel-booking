@@ -1,5 +1,6 @@
 from datetime import datetime, date
 
+from django.contrib.auth.password_validation import validate_password
 from oauth2_provider.views import TokenView
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
@@ -38,10 +39,9 @@ class RegisterSerializer(serializers.ModelSerializer):
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ('id', 'username', 'password', 'first_name', 'last_name','email','phone',
+        fields = ('id', 'username', 'first_name', 'last_name','email','phone',
                   'avatar', 'role', 'company_name', 'address', 'description','is_approved')
         extra_kwargs = {
-            'password': {'write_only': True},
             'avatar':{'required':False},
         }
         read_only_fields = ('id','is_approved','role')
@@ -55,6 +55,20 @@ class UserSerializer(serializers.ModelSerializer):
         if instance.avatar:
             data['avatar'] = instance.avatar.url
         return data
+
+class ChangePasswordSerializer(serializers.ModelSerializer):
+    old_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    new_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    def validate(self, attrs):
+        user = self.context["request"].user
+        if not user.check_password(attrs["old_password"]):
+            raise serializers.ValidationError({"old_password": "Mật khẩu hiện tại không chính xác."})
+        return attrs
+    def update(self, instance, validated_data):
+        instance.set_password(validated_data["new_password"])
+        instance.save(update_fields=["password"])
+        return instance
+
 
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
