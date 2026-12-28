@@ -42,6 +42,40 @@ const MainTabs = () =>{
         }} 
       />
       <Tab.Screen 
+        name="login" 
+        component={Login} 
+        options={{
+          title:"Đăng nhập",
+          tabBarIcon:({color})=>(
+            <Icon source='account' size={26} color={color}/>
+          )}} />
+      <Tab.Screen 
+        name="register" 
+        component={Register} 
+        options={{
+          title:"Đăng ký",
+          tabBarIcon:({color})=>(
+            <Icon source='account-plus' size={26} color={color}/>
+          )}} />
+    </Tab.Navigator>
+  )
+}
+const CustomerTabs = () =>{
+  return (
+    <Tab.Navigator initialRouteName="homeStack" screenOptions={{
+      headerShown: false
+    }}>
+      <Tab.Screen 
+        name="homeStack" 
+        component={HomeStackNavigation} 
+        options={{
+          title: "Trang chủ",
+          tabBarIcon: ({color}) => (
+            <Icon source="home" size={26} color={color}/>
+          ),
+        }} 
+      />
+      <Tab.Screen 
         name="myBookingStack" 
         component={MyBookingStackNavigation} 
         options={{
@@ -60,6 +94,8 @@ const MainTabs = () =>{
     </Tab.Navigator>
   )
 }
+
+
 
 const ProviderTabs = () =>{
   return (
@@ -169,6 +205,9 @@ const RootNavigator = () => {
   const [user,] = useContext(MyUserContext);
   if (user?.role === ROLE.PROVIDER) {
     return <ProviderTabs />;
+  }
+  else if (user?.role === ROLE.CUSTOMER){
+    return <CustomerTabs/>
   }
   return <MainTabs />;
 }

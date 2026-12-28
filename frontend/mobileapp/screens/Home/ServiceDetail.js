@@ -147,7 +147,7 @@ const ServiceDetail = ({route}) => {
             <InView onChange={handleReviewSectionInView}>
                 <View style={Styles.reviewSectionHeader}>
                     <Text style={Styles.detailSectionTitle}>
-                        Đánh giá ({service.avg_rating ? `${Number(service.avg_rating).toFixed(1)}/5` : "Chưa có"})
+                        Đánh giá ({service.avg_rating ? `${Number(service.avg_rating).toFixed(1)}/5.0` : "Chưa có"})
                     </Text>
                 </View>
             </InView>
