@@ -21,6 +21,7 @@ import { MyUserReducer } from './reducers/UserReducer';
 import Stats from './screens/Stats/Stats';
 import ProviderBooking from './screens/ProviderBooking/ProviderBooking';
 import Service from './screens/Service/Service';
+import ProviderProfile from './screens/Account/ProviderProfile';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -135,6 +136,7 @@ const AccountStackNavigation = () => {
       <Stack.Screen name="changePassword" component={ChangePassword} options={{headerShown: true, title:"Đổi mật khẩu"}} />
       <Stack.Screen name="login" component={Login} options={{headerShown: false, title:"Đăng nhập tài khoản"}} />
       <Stack.Screen name="register" component={Register} options={{headerShown: false, title:"Đăng ký tài khoản"}} />
+      <Stack.Screen name="profileProvider" component={ProviderProfile} options={{headerShown: true, title:"Thông tin nhà cung cấp"}} />
     </Stack.Navigator>
   )
 }

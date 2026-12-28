@@ -86,25 +86,25 @@ const Register = ()=>{
     };
 
     const register = async () => {
-        if (validate() === true) {
-            setErr("");
-            try {
-                setLoading(true);
-                let form = new FormData();
+        if (validate()) {
+            setErr("")
+            let form = new FormData();
                 form.append("role", role);
-                for (let key of Object.keys(user)) {
+                for (let key in user) {
                     if (key !== "confirm") {
                         if (key === "avatar") {
                             form.append("avatar", {
                                 uri: user.avatar.uri,
-                                name: user.avatar.fileName || "avatar.jpg",
-                                type: user.avatar.mimeType || "image/jpeg",
+                                name: user.avatar.fileName,
+                                type: "image/jpeg",
                             });
                         } else {
                             form.append(key, user[key]);
                         }
                     }
                 }
+            try {
+                setLoading(true);
                 let res = await Apis.post(API_ENDPOINTS.register,form,{
                         headers: {
                             "Content-Type":
