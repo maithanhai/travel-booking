@@ -45,7 +45,7 @@ const Login = ()=>{
                 ["refreshToken",tokenRes.data.refresh_token]
             ])
             dispatch({type:"LOGIN",payload: userRes.data})
-            nav.navigate("account");
+            nav.navigate("home");
         } catch(ex){
             if (ex.response?.data?.error === "invalid_grant") {
                     setErrMsg("Tài khoản hoặc mật khẩu không chính xác!")
