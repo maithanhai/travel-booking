@@ -10,7 +10,8 @@ export const API_ENDPOINTS = {
     logout:'/o/revoke_token/',
     currentUser:'/users/current-user/',
     register:'/users/',
-    changePassword:'/users/change-password/'
+    changePassword:'/users/change-password/',
+    reviews:(serviceId)=>`/services/${serviceId}/reviews`
 }
 
 export default axios.create({

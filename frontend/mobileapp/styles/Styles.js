@@ -391,4 +391,57 @@ export default StyleSheet.create({
     registerButton: {
         marginTop: 8,
     },
+    //review item
+    reviewContainer: {
+        padding: 12,
+        backgroundColor: "lightgray",
+        borderRadius:10
+    },
+    reviewInfo: {
+        flexDirection: "row",
+        alignItems: "center",
+        marginBottom: 8,
+    },
+    reviewImage: {
+        width: 42,
+        height: 42,
+        borderRadius: 50,
+        marginRight: 10,
+    },
+    reviewDetails: {
+        flex: 1,
+        justifyContent: "center",
+    },
+    reviewAuthor: {
+        fontSize: 15,
+        fontWeight: "600",
+        marginBottom: 2,
+    },
+    reviewMetaRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+    },
+    reviewStars: {
+        flexDirection: "row",
+        alignItems: "center",
+    },
+    reviewDate: {
+        fontSize: 12,
+        color: "gray",
+    },
+    reviewComment: {
+        fontSize: 14,
+        lineHeight: 20,
+    },
+    screenWrapper: {
+        flex: 1,
+        backgroundColor:"white"
+    },
+    bookButton:{
+        marginHorizontal:"20%",
+        borderRadius:20,
+        marginBottom:5
+    }
+    
 })
